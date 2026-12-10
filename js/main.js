@@ -7,6 +7,7 @@ import { createCreatures } from './creatures.js';
 import { createMangrove } from './mangrove.js';
 import { createSound } from './sound.js';
 import { createTank } from './ho-nho.js';
+import { tr, onLang } from './i18n.js';
 
 const $ = (s) => document.querySelector(s);
 const clamp = THREE.MathUtils.clamp;
@@ -114,7 +115,7 @@ for (const sp of SPECIES) {
   b.type = 'button';
   b.className = 'chip';
   b.dataset.id = sp.id;
-  b.innerHTML = `<i style="--c:${sp.dot}"></i><span>${sp.name}</span>`;
+  b.innerHTML = `<i style="--c:${sp.dot}"></i><span></span>`;
   b.addEventListener('click', () => openSpecies(sp.id));
   dock.append(b);
   chips[sp.id] = b;
@@ -123,7 +124,7 @@ for (const sp of SPECIES) {
   l.type = 'button';
   l.className = 'label';
   l.tabIndex = -1;
-  l.innerHTML = `<span class="ping"></span><span class="txt"><b>${sp.name}</b><small>Bấm để xem gần</small></span>`;
+  l.innerHTML = '<span class="ping"></span><span class="txt"><b></b><small></small></span>';
   l.addEventListener('click', () => openSpecies(sp.id));
   labelsBox.append(l);
   labels[sp.id] = l;
@@ -131,7 +132,7 @@ for (const sp of SPECIES) {
 const all = document.createElement('button');
 all.type = 'button';
 all.className = 'chip all';
-all.innerHTML = `<span>Danh mục · ${SPECIES.length} loài</span>`;
+all.innerHTML = '<span></span>';
 all.addEventListener('click', () => openCatalog());
 dock.prepend(all);
 
@@ -148,7 +149,6 @@ const zonesBox = $('#zones');
 ZONES.forEach((zone) => {
   const b = document.createElement('button');
   b.type = 'button';
-  b.textContent = zone.short;
   b.addEventListener('click', () => {
     if (state.focus) closeSpecies();
     window.scrollTo({ top: scrollForZ(zone.from === 0 ? 4 : zone.from + 2), behavior: calm ? 'auto' : 'smooth' });
@@ -166,7 +166,9 @@ const catalog = $('#catalog');
 const tabs = [...catalog.querySelectorAll('[data-view]')];
 let opener = null;
 
-function renderCatalog(view) {
+let view = 'home';
+function renderCatalog(next = view) {
+  view = next;
   tabs.forEach((t) => t.setAttribute('aria-pressed', String(t.dataset.view === view)));
   $('#c-list').innerHTML = VIEWS[view]().filter((s) => s.list.length).map((section) => `
     <section>
@@ -222,7 +224,6 @@ function openTank() {
 }
 $('#open-tank').addEventListener('click', openTank);
 $('#ending-tank').addEventListener('click', openTank);
-renderCatalog('home');
 
 function nearestItem(group, from) {
   let best = 0, bd = Infinity;
@@ -335,13 +336,34 @@ function wrap(dir) {
 $('#restart').addEventListener('click', () => wrap(1));
 
 const soundButtons = [...document.querySelectorAll('[data-sound]')];
+let soundOn = false;
+function paintSound() {
+  const label = tr('Âm thanh', 'Sound'), value = soundOn ? tr('bật', 'on') : tr('tắt', 'off');
+  for (const x of soundButtons) {
+    // thanh đầu trang trên điện thoại chỉ còn nốt nhạc và bật/tắt cho đủ chỗ
+    x.innerHTML = `<span class="long">${label}: </span><span class="short" aria-hidden="true">♪ </span>${value}`;
+    x.setAttribute('aria-label', `${label}: ${value}`);
+    x.setAttribute('aria-pressed', String(soundOn));
+  }
+}
 soundButtons.forEach((b) => b.addEventListener('click', () => {
-  const on = sound.toggle();
-  soundButtons.forEach((x) => {
-    x.textContent = on ? 'Âm thanh: bật' : 'Âm thanh: tắt';
-    x.setAttribute('aria-pressed', String(on));
-  });
+  soundOn = sound.toggle();
+  paintSound();
 }));
+
+// mọi chữ do script dựng ra: viết lại mỗi khi đổi ngôn ngữ
+onLang(() => {
+  for (const sp of SPECIES) {
+    chips[sp.id].querySelector('span').textContent = sp.name;
+    labels[sp.id].querySelector('b').textContent = sp.name;
+    labels[sp.id].querySelector('small').textContent = tr('Bấm để xem gần', 'Take a closer look');
+  }
+  all.firstElementChild.textContent = tr(`Danh mục · ${SPECIES.length} loài`, `All ${SPECIES.length} species`);
+  ZONES.forEach((zone, i) => { zonesBox.children[i].textContent = zone.short; });
+  renderCatalog();
+  if (state.focus) renderPanel(state.focus);
+  paintSound();
+});
 
 addEventListener('keydown', (e) => {
   if (tank.isOpen) {

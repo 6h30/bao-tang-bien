@@ -9,6 +9,9 @@
 // z: vị trí trong đường hầm (số càng âm càng sâu vào trong).
 // Số liệu là bản nháp, cần người của bảo tàng duyệt lại trước khi công bố.
 
+import { lang, onLang } from './i18n.js';
+import { EN } from './species-en.js';
+
 export const ZONES = [
   { id: 'ngap-man', name: 'Rừng ngập mặn', short: 'Ngập mặn', from: 0, note: 'Cửa sông nước lợ, rễ cây đan nhau làm nơi ương con cho biển.' },
   { id: 'ven-bo', name: 'Ven bờ & cỏ biển', short: 'Ven bờ', from: -70, note: 'Nước nông, nhiều nắng, cỏ biển mọc thành thảm.' },
@@ -160,3 +163,11 @@ export const SPECIES = [
     more: 'Chiếc cần thật ra là một tia vây lưng đã biến đổi hình dạng.',
   },
 ];
+
+// đổi ngôn ngữ thì thay chữ ngay trên các mảng ở trên, nơi nào đang dùng cũng thấy theo
+const TABLES = [[ZONES, EN.zones], [GROUPS, EN.groups], [STATUS_GROUPS, EN.statusGroups], [SPECIES, EN.species],
+  [Object.entries(STATUS).map(([id, st]) => Object.assign(st, { id })), Object.fromEntries(Object.entries(EN.status).map(([id, label]) => [id, { label }]))]];
+const SWAPS = TABLES.flatMap(([list, en]) => list.map((item) => ({
+  item, en: en[item.id], vi: Object.fromEntries(Object.keys(en[item.id]).map((k) => [k, item[k]])),
+})));
+onLang(() => { for (const { item, en, vi } of SWAPS) Object.assign(item, lang === 'en' ? en : vi); });

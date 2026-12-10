@@ -1,6 +1,71 @@
 // Hồ nhỏ: khách tự thả cá, trồng cây, xếp đá rồi xem hồ có cân bằng không.
 // Hình và thói quen bơi lấy từ app Focus Aquarium của chủ trang (chép vào anh/ho-nho/).
 
+import { tr } from './i18n.js';
+
+// tên tiếng Anh của cá, cây đá và nền hồ
+const EN = {
+  neon_tetra: 'Neon tetra',
+  cardinal_tetra: 'Cardinal tetra',
+  ember_tetra: 'Ember tetra',
+  cherry_barb: 'Cherry barb',
+  harlequin_rasbora: 'Harlequin rasbora',
+  silver_hatchet: 'Silver hatchetfish',
+  fancy_guppy: 'Fancy guppy',
+  zebra_danio: 'Zebra danio',
+  panda_cory: 'Panda cory',
+  red_swordtail: 'Red swordtail',
+  kuhli_loach: 'Kuhli loach',
+  pearl_gourami: 'Pearl gourami',
+  boesemani_rainbowfish: 'Boesemani rainbowfish',
+  blue_betta: 'Blue betta',
+  angelfish: 'Angelfish',
+  discus: 'Discus',
+  kohaku_koi: 'Kohaku koi',
+  golden_arowana: 'Golden arowana',
+  ocellaris_clownfish: 'Ocellaris clownfish',
+  yellow_tang: 'Yellow tang',
+  regal_blue_tang: 'Regal blue tang',
+  royal_gramma: 'Royal gramma',
+  fire_goby: 'Firefish goby',
+  pajama_cardinalfish: 'Pajama cardinalfish',
+  banggai_cardinalfish: 'Banggai cardinalfish',
+  longnose_butterflyfish: 'Longnose butterflyfish',
+  mandarin_dragonet: 'Mandarin dragonet',
+  moorish_idol: 'Moorish idol',
+  emperor_angelfish: 'Emperor angelfish',
+  lionfish: 'Lionfish',
+  marimo: 'Marimo moss ball',
+  java_moss: 'Java moss mat',
+  christmas_moss: 'Christmas moss',
+  flame_moss: 'Flame moss',
+  pellia_cushion: 'Pellia cushion',
+  sea_lettuce: 'Sea lettuce',
+  halimeda: 'Halimeda',
+  gracilaria: 'Red gracilaria',
+  red_sea_grapes: 'Red sea grapes',
+  feather_caulerpa: 'Feather caulerpa',
+  driftwood_root: 'Driftwood root',
+  seiryu_stone: 'Seiryu stone',
+  dragon_stone: 'Dragon stone',
+  terracotta_tubes: 'Clay tubes',
+  celadon_lantern: 'Celadon lantern',
+  river_pebbles: 'River pebbles',
+  limestone_arch: 'Limestone arch',
+  diving_helmet: 'Old diving helmet',
+  conch_shell: 'Conch shell',
+  black_lava_stone: 'Lava rock',
+  slate_shelf: 'Slate ledge',
+  terracotta_jar: 'Clay jar cave',
+  clay_arch: 'Clay arch',
+  shipwreck_hull: 'Wooden shipwreck',
+  rung: 'Amazon forest',
+  sacmau: 'Color garden',
+  ran_tu_tinh: 'Purple reef',
+  trong: 'Bare sand',
+};
+const named = (id, vi, rest) => Object.defineProperty({ id, ...rest }, 'name', { get: () => tr(vi, EN[id]), enumerable: true });
+
 const ROOT = 'anh/ho-nho/';
 const W = 800, H = 600;
 const KEY = 'ho-nho-v1';
@@ -79,8 +144,8 @@ const BACKS = {
 };
 
 const fishById = Object.fromEntries(FISH.map(([id, name, w, water, z0, z1, spd, wave, style, school]) =>
-  [id, { id, name, w, water, zone: [z0, z1], spd, wave, style, school: !!school }]));
-const decorById = Object.fromEntries(DECOR.map(([id, name, w, layer, water, kind]) => [id, { id, name, w, layer, water, kind }]));
+  [id, named(id, name, { w, water, zone: [z0, z1], spd, wave, style, school: !!school })]));
+const decorById = Object.fromEntries(DECOR.map(([id, name, w, layer, water, kind]) => [id, named(id, name, { w, layer, water, kind })]));
 
 const many = (id, n) => Array(n).fill(id);
 const STARTER = {
@@ -292,15 +357,15 @@ export function createTank({ onClose }) {
     const oxygen = 12 + plants * 4;
     const need = Math.ceil(fish.length / 4);
     const tips = [];
-    if (!fish.length) tips.push('Hồ còn vắng quá, bạn thả vài chú cá vào nhé.');
+    if (!fish.length) tips.push(tr('Hồ còn vắng quá, bạn thả vài chú cá vào nhé.', 'The tank is very quiet. Drop in a few fish.'));
     const hunter = types.find((f) => HUNTERS.includes(f.id) && types.some((o) => o.w <= 100));
-    if (hunter) tips.push(`${hunter.name} săn cá nhỏ, nên đừng thả chung với đàn cá bé.`);
-    if (loadSum > ROOM) tips.push('Hồ chật quá rồi. Cá cần chỗ bơi, hãy vớt bớt.');
-    if (loadSum > oxygen) tips.push('Cá đông mà cây ít, dưỡng khí đang thiếu. Hãy trồng thêm cây.');
-    if (shelters < need) tips.push('Cá cần thêm chỗ núp: đá, hốc gốm hay khúc lũa đều được.');
+    if (hunter) tips.push(tr(`${hunter.name} săn cá nhỏ, nên đừng thả chung với đàn cá bé.`, `${hunter.name} hunts small fish, so keep it away from the little ones.`));
+    if (loadSum > ROOM) tips.push(tr('Hồ chật quá rồi. Cá cần chỗ bơi, hãy vớt bớt.', 'The tank is crowded. Fish need room to swim, so take a few out.'));
+    if (loadSum > oxygen) tips.push(tr('Cá đông mà cây ít, dưỡng khí đang thiếu. Hãy trồng thêm cây.', 'Many fish, few plants: oxygen is running short. Add more plants.'));
+    if (shelters < need) tips.push(tr('Cá cần thêm chỗ núp: đá, hốc gốm hay khúc lũa đều được.', 'Fish need more places to hide: rocks, clay caves or driftwood all work.'));
     for (const type of new Set(types.filter((f) => f.school))) {
       const n = types.filter((f) => f === type).length;
-      if (n < 6) tips.push(`${type.name} thích đi theo đàn, thả cho đủ 6 con thì chúng mới yên tâm.`);
+      if (n < 6) tips.push(tr(`${type.name} thích đi theo đàn, thả cho đủ 6 con thì chúng mới yên tâm.`, `${type.name} likes company. Keep at least 6 so they feel safe.`));
     }
     return {
       tips,
@@ -312,14 +377,14 @@ export function createTank({ onClose }) {
 
   function renderEco() {
     const eco = assess();
-    $('#t-state').textContent = eco.tips.length ? 'Hồ cần chỉnh một chút' : 'Hồ đang cân bằng';
+    $('#t-state').textContent = eco.tips.length ? tr('Hồ cần chỉnh một chút', 'The tank needs a little work') : tr('Hồ đang cân bằng', 'The tank is balanced');
     $('#t-state').classList.toggle('good', !eco.tips.length);
     for (const key of ['oxygen', 'room', 'shelter']) {
       const bar = root.querySelector(`[data-meter="${key}"] b`);
       bar.style.width = `${Math.round(eco[key] * 100)}%`;
       bar.classList.toggle('low', eco[key] < 0.99 && (key !== 'room' || eco[key] < 0.6));
     }
-    const list = eco.tips.length ? eco.tips.slice(0, 3) : ['Cá có đủ chỗ bơi, chỗ núp và dưỡng khí. Giờ thì ngồi ngắm thôi!'];
+    const list = eco.tips.length ? eco.tips.slice(0, 3) : [tr('Cá có đủ chỗ bơi, chỗ núp và dưỡng khí. Giờ thì ngồi ngắm thôi!', 'The fish have room, shelter and oxygen. Now just sit back and watch!')];
     $('#t-tips').innerHTML = list.map((s) => `<li>${s}</li>`).join('');
   }
 
@@ -340,7 +405,7 @@ export function createTank({ onClose }) {
       }).join('');
     } else {
       html = Object.entries(BACKS).filter(([, b]) => b.water.includes(state.water)).map(([id, b]) =>
-        `<button type="button" data-back="${id}" class="wide" aria-pressed="${id === back}"><img src="${ROOT}nen/${id}.webp" alt="" loading="lazy"><span>${b.name}</span></button>`).join('');
+        `<button type="button" data-back="${id}" class="wide" aria-pressed="${id === back}"><img src="${ROOT}nen/${id}.webp" alt="" loading="lazy"><span>${tr(b.name, EN[id])}</span></button>`).join('');
     }
     const scroll = items.scrollLeft;
     items.innerHTML = html;
@@ -366,11 +431,11 @@ export function createTank({ onClose }) {
     if (!b) return;
     const { fish, decor } = tank();
     if (b.dataset.fish) {
-      if (fish.length >= MAX_FISH) return say(`Hồ chỉ chứa được ${MAX_FISH} con thôi.`);
+      if (fish.length >= MAX_FISH) return say(tr(`Hồ chỉ chứa được ${MAX_FISH} con thôi.`, `This tank holds ${MAX_FISH} fish at most.`));
       fish.push(b.dataset.fish);
       swimmers.push(makeSwimmer(b.dataset.fish, true));
     } else if (b.dataset.decor) {
-      if (decor.length >= MAX_DECOR) return say(`Đáy hồ đã kín, tối đa ${MAX_DECOR} món.`);
+      if (decor.length >= MAX_DECOR) return say(tr(`Đáy hồ đã kín, tối đa ${MAX_DECOR} món.`, `The floor is full: ${MAX_DECOR} items at most.`));
       // đặt vào chỗ còn trống nhất
       const spots = [150, 650, 400, 270, 530, 90, 710, 210, 590, 340, 460];
       const gap = (x) => Math.min(999, ...decor.map(([, dx]) => Math.abs(dx - x)));
@@ -428,8 +493,8 @@ export function createTank({ onClose }) {
 
   function describe(type) {
     const mid = (type.zone[0] + type.zone[1]) / 2;
-    const layer = mid > 0.75 ? 'sát đáy' : mid < 0.3 ? 'gần mặt nước' : 'tầng giữa';
-    return `${type.water === 'ngot' ? 'Cá nước ngọt' : 'Cá biển'} · bơi ${layer}${type.school ? ' · sống theo đàn' : ''}`;
+    const layer = mid > 0.75 ? tr('sát đáy', 'near the bottom') : mid < 0.3 ? tr('gần mặt nước', 'near the surface') : tr('tầng giữa', 'in mid-water');
+    return `${type.water === 'ngot' ? tr('Cá nước ngọt', 'Freshwater') : tr('Cá biển', 'Saltwater')} · ${tr('bơi', 'swims')} ${layer}${type.school ? tr(' · sống theo đàn', ' · schooling') : ''}`;
   }
 
   canvas.addEventListener('pointerdown', (e) => {
@@ -455,13 +520,13 @@ export function createTank({ onClose }) {
     if (moved > 8) return save();
     if (e.type === 'pointercancel') return;
     if (fish) {
-      showCard(fish.type.name, describe(fish.type), 'Vớt ra', () => {
+      showCard(fish.type.name, describe(fish.type), tr('Vớt ra', 'Take out'), () => {
         const i = swimmers.indexOf(fish);
         if (i >= 0) { swimmers.splice(i, 1); tank().fish.splice(tank().fish.indexOf(fish.type.id), 1); }
       }, start);
     } else if (decor) {
-      const text = decor.type.kind === 'plant' ? 'Nhả dưỡng khí cho hồ' : decor.type.kind === 'shelter' ? 'Chỗ núp cho cá' : 'Trang trí đáy hồ';
-      showCard(decor.type.name, text, 'Cất đi', () => tank().decor.splice(decor.i, 1), start);
+      const text = decor.type.kind === 'plant' ? tr('Nhả dưỡng khí cho hồ', 'Gives the tank oxygen') : decor.type.kind === 'shelter' ? tr('Chỗ núp cho cá', 'A place for fish to hide') : tr('Trang trí đáy hồ', 'Decorates the floor');
+      showCard(decor.type.name, text, tr('Cất đi', 'Put away'), () => tank().decor.splice(decor.i, 1), start);
     } else if (!card.hidden) {
       hideCard();
     } else {
