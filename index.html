@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Đường hầm biển · Bảo tàng Hải dương học</title>
+  <meta name="description" content="Đi dưới đường hầm kính, ngắm sinh vật biển bơi quanh mình và dừng lại xem kỹ từng loài.">
+  <meta name="theme-color" content="#052a3f">
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,500;1,400&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+</head>
+<body>
+  <canvas id="sea" aria-label="Đường hầm kính dưới biển với các loài đang bơi"></canvas>
+  <div id="labels"></div>
+
+  <section id="intro">
+    <p class="eyebrow">Bảo tàng Hải dương học · bản dựng thử</p>
+    <h1>Đường hầm biển</h1>
+    <p class="sub">Biển không đứng yên chờ ta ngắm. Hãy đi thật chậm, nhìn thật lâu, và dừng lại bên loài nào bạn thấy tò mò.</p>
+    <button id="enter" type="button">Bước xuống biển</button>
+    <button class="ghost" data-sound type="button" aria-pressed="false">Âm thanh: tắt</button>
+  </section>
+
+  <header id="top">
+    <strong>Đường hầm biển</strong>
+    <span class="tools">
+      <button id="open-tank" class="ghost" type="button">Hồ nhỏ</button>
+      <button id="open-catalog" class="ghost" type="button">Danh mục</button>
+      <button class="ghost" data-sound type="button" aria-pressed="false">Âm thanh: tắt</button>
+    </span>
+  </header>
+
+  <nav id="rail" aria-label="Các tầng nước">
+    <div class="line"><i id="bar"></i></div>
+    <div id="zones"></div>
+  </nav>
+
+  <p id="hint"><span class="desk">Cuộn để đi tới · Kéo để nhìn quanh · Bấm vào con vật để xem gần</span><span class="touch">Vuốt lên để đi · Vuốt ngang để nhìn · Chạm để xem gần</span></p>
+  <p id="focus-hint"><span class="desk">Kéo để xoay quanh · Cuộn để phóng to, thu nhỏ · Esc để quay lại</span><span class="touch">Kéo để xoay · Chụm hai ngón để phóng to</span></p>
+
+  <div id="dock" role="group" aria-label="Chọn loài để xem"></div>
+
+  <aside id="panel" aria-hidden="true" aria-live="polite">
+    <button id="p-close" type="button" aria-label="Quay lại đường hầm">✕</button>
+    <div class="scroll">
+      <p id="p-path" class="eyebrow"></p>
+      <h2 id="p-name"></h2>
+      <p id="p-other"></p>
+      <p id="p-latin"></p>
+      <p id="p-lead"></p>
+      <dl>
+        <div><dt>Kích thước</dt><dd id="p-size"></dd></div>
+        <div><dt>Độ sâu sống</dt><dd id="p-depth"></dd></div>
+        <div><dt>Thức ăn</dt><dd id="p-food"></dd></div>
+        <div><dt>Tình trạng (IUCN)</dt><dd id="p-status"></dd></div>
+      </dl>
+      <h3>Hãy để ý</h3>
+      <p id="p-watch"></p>
+      <h3>Bạn có biết</h3>
+      <p id="p-more"></p>
+      <button id="p-another" class="ghost" type="button">Theo một con khác</button>
+    </div>
+    <div class="pager">
+      <button id="p-prev" type="button">← Loài trước</button>
+      <button id="p-next" type="button">Loài sau →</button>
+    </div>
+  </aside>
+
+  <div id="catalog" role="dialog" aria-modal="true" aria-labelledby="c-title" hidden>
+    <div class="head">
+      <h2 id="c-title">Danh mục sinh vật</h2>
+      <div class="tabs" role="group" aria-label="Cách xếp">
+        <button type="button" data-view="home">Theo nơi sống</button>
+        <button type="button" data-view="group">Theo nhóm sinh vật</button>
+        <button type="button" data-view="status">Theo mức bảo tồn</button>
+      </div>
+      <button id="c-close" type="button" aria-label="Đóng danh mục">✕</button>
+    </div>
+    <div id="c-list"></div>
+  </div>
+
+  <div id="tank" role="dialog" aria-modal="true" aria-labelledby="t-title" hidden>
+    <div class="head">
+      <h2 id="t-title">Hồ nhỏ của bạn</h2>
+      <div class="tabs" role="group" aria-label="Loại nước">
+        <button type="button" data-water="ngot">Nước ngọt</button>
+        <button type="button" data-water="bien">Nước biển</button>
+      </div>
+      <button id="t-close" type="button" aria-label="Đóng hồ">✕</button>
+    </div>
+    <div class="t-body">
+      <div class="t-main">
+        <div class="t-stage">
+          <canvas id="t-canvas" width="800" height="600" aria-label="Hồ cá nhỏ do bạn sắp đặt"></canvas>
+          <div id="t-card" hidden><b></b><small></small><button type="button" class="ghost"></button></div>
+          <p id="t-toast" role="status" hidden></p>
+        </div>
+        <p class="t-hint">Chạm vào nước để cho ăn · Chạm vào cá để làm quen · Kéo cây, đá để xếp lại</p>
+      </div>
+      <aside class="t-eco">
+        <h3 id="t-state"></h3>
+        <div class="t-meter" data-meter="oxygen"><span>Dưỡng khí</span><i><b></b></i></div>
+        <div class="t-meter" data-meter="room"><span>Chỗ bơi</span><i><b></b></i></div>
+        <div class="t-meter" data-meter="shelter"><span>Chỗ núp</span><i><b></b></i></div>
+        <ul id="t-tips"></ul>
+        <p class="t-note">Đây là mô hình đơn giản để làm quen, không phải công thức nuôi cá thật. Cá nước ngọt và cá biển không sống chung được, nên mỗi loại có một hồ riêng.</p>
+        <button id="t-reset" class="ghost" type="button">Làm lại hồ này</button>
+      </aside>
+    </div>
+    <div class="t-tray">
+      <div class="tabs" role="group" aria-label="Khay đồ">
+        <button type="button" data-tab="fish">Thả cá</button>
+        <button type="button" data-tab="decor">Cây và đá</button>
+        <button type="button" data-tab="back">Nền hồ</button>
+      </div>
+      <div id="t-items"></div>
+    </div>
+  </div>
+
+  <section id="ending">
+    <p>Đi hết vùng biển sâu,<br>ta lại trở về nơi dòng sông gặp biển.</p>
+    <small>Cuộn tiếp để ngoi lên</small>
+    <button id="restart" class="ghost" type="button">Về rừng ngập mặn</button>
+    <button id="ending-tank" class="ghost" type="button">Làm một hồ nhỏ của mình</button>
+  </section>
+
+  <div id="veil" aria-hidden="true"></div>
+
+  <p id="fallback">Trang này cần trình duyệt có WebGL. Bạn thử mở bằng Chrome, Edge hoặc Safari bản mới nhé.</p>
+  <noscript><p class="noscript">Bạn cần bật JavaScript để bước vào đường hầm.</p></noscript>
+
+  <div id="journey" aria-hidden="true"></div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
