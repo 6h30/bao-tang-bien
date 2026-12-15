@@ -184,23 +184,36 @@ function softGeo(seed, arms) {
 }
 
 function grassGeo(seed) {
+  // lá cỏ dải: gốc rộng, thon dần về ngọn, cong theo dòng; mỗi lá một độ xanh riêng, gốc sẫm ngọn vàng nhạt
   const r = rng(seed), parts = [];
-  for (let i = 0; i < 16; i++) {
-    const h = 0.45 + r() * 0.85;
-    const g = new THREE.PlaneGeometry(0.055, h, 1, 7);
+  for (let i = 0; i < 24; i++) {
+    const tall = r() > 0.82;
+    const h = 0.4 + r() * 0.95 + (tall ? 0.55 : 0);
+    const w = 0.06 + r() * 0.04;
+    const g = new THREE.PlaneGeometry(w, h, 1, 7);
     g.translate(0, h / 2, 0);
-    const p = g.attributes.position;
-    const lean = (r() - 0.5) * 0.5;
+    const p = g.attributes.position, n = new Float32Array(p.count * 3), col = new Float32Array(p.count * 3);
+    const lean = (r() - 0.5) * 1.1, curl = (r() - 0.5) * 0.45;
+    const tone = 0.8 + r() * 0.4, warm = r() * 0.35;
     for (let k = 0; k < p.count; k++) {
       const t = p.getY(k) / h;
-      p.setX(k, p.getX(k) * (1 - t * t * 0.85) + t * t * lean);
+      p.setX(k, p.getX(k) * (1 - Math.pow(t, 1.5) * 0.96) + t * t * lean);
+      p.setZ(k, t * t * t * curl);
+      // pháp tuyến hướng lên nhiều để cả đám sáng đều như đón nắng từ mặt nước
+      const nv = new THREE.Vector3(0, 0.75, 0.65).normalize();
+      n[k * 3] = nv.x; n[k * 3 + 1] = nv.y; n[k * 3 + 2] = nv.z;
+      const base = 0.28 + t * 0.9;
+      col[k * 3] = base * tone * (0.85 + warm * t * 0.9);
+      col[k * 3 + 1] = base * tone * 1.12;
+      col[k * 3 + 2] = base * tone * (0.62 + warm * 0.2);
     }
+    g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.rotateY(r() * 6.28);
-    g.translate((r() - 0.5) * 0.55, 0, (r() - 0.5) * 0.55);
-    g.computeVertexNormals();
+    g.translate((r() - 0.5) * 0.7, 0, (r() - 0.5) * 0.7);
     parts.push(plain(g));
   }
-  return paint(mergeGeometries(parts), (c, v) => c.setScalar(0.45 + smooth(0, 1.1, v.y) * 0.7));
+  return mergeGeometries(parts);
 }
 
 // ---------------- chấm mờ cho bóng tiếp xúc ----------------
@@ -306,7 +319,7 @@ function reef(uniforms, keep, lite) {
     fanMat.needsUpdate = true;
   });
   const grass = grassGeo(5);
-  const grassMat = underwater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide, emissive: 0x03100a }), uniforms, { caustic: 0.35, sway: 0.2, key: 'grass' });
+  const grassMat = underwater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, side: THREE.DoubleSide, emissive: 0x0a2a10 }), uniforms, { caustic: 0.5, sway: 0.32, key: 'grass' });
   const shadeMat = new THREE.MeshBasicMaterial({ color: 0x02121a, alphaMap: blobTexture(), transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
   const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const farMat = underwater(new THREE.MeshLambertMaterial({ color: 0x1d4d66 }), uniforms, { caustic: 0.05, key: 'far' });
@@ -404,16 +417,16 @@ function reef(uniforms, keep, lite) {
 
     // cỏ biển thành từng đám ở chỗ trống
     const tufts = [];
-    for (let patch = 0; patch < 14; patch++) {
+    for (let patch = 0; patch < 24; patch++) {
       const z = near - 1 - rand() * (SPAN - 2), side = rand() > 0.5 ? 1 : -1;
-      const x = axisX(z) + side * (R + 1.1 + rand() * 9);
-      for (let i = 0; i < 9; i++) {
-        const gx = x + (rand() - 0.5) * 1.9, gz = z + (rand() - 0.5) * 1.9, k = 0.6 + rand() * 0.65;
+      const x = axisX(z) + side * (R + 1.0 + rand() * 8);
+      for (let i = 0; i < 13; i++) {
+        const gx = x + (rand() - 0.5) * 2.6, gz = z + (rand() - 0.5) * 2.6, k = 0.65 + rand() * 0.8;
         if (Math.abs(gx - axisX(gz)) < R + 0.8 || !free(gx, gz, 0.2)) continue;
         tufts.push({ x: gx, z: gz, y: ground(gx, gz) - 0.03, sx: k, sy: k, sz: k, tx: 0, tz: 0 });
       }
     }
-    instanced(grass, grassMat, tufts, palette([0x4f9a52, 0x76b04c, 0x3f8c6a]));
+    instanced(grass, grassMat, tufts, palette([0x5fb455, 0x8cc24e, 0x45a070, 0x6dbb5a]));
 
     // bóng tiếp xúc, nghiêng theo dốc đáy
     const contact = new THREE.InstancedMesh(flat, shadeMat, shadows.length);
