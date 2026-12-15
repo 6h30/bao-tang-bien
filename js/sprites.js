@@ -1,4 +1,4 @@
-// Sinh vật vẽ bằng tranh (loài 15–50): tấm hình luôn quay mặt về người xem, uốn nhẹ đúng kiểu bơi.
+// Sinh vật vẽ bằng tranh (loài 15–100): tấm hình luôn quay mặt về người xem, uốn nhẹ đúng kiểu bơi.
 // Hình chỉ tải khi người xem tới gần, đi xa thì giải phóng.
 import * as THREE from 'three';
 import { axisX, axisY, seabedY, rng } from './shared.js';
@@ -71,7 +71,7 @@ export function createCard(url, wave, { soft = false } = {}) {
   let loaded = false, wanted = false;
   const card = {
     mesh, u: u.uPhase, mat,
-    size: 1, face: 1, turn: 1, tilt: 0,
+    size: 1, face: 1, turn: 1, tilt: 0, mirror: 1,
     fit() {
       const img = mat.map?.image;
       if (!img) return;
@@ -118,7 +118,7 @@ export function faceCamera(card, camera, vel, tint) {
     if (d > 0.25) card.face = 1;
     else if (d < -0.25) card.face = -1;
   }
-  if (card.w) mesh.scale.x = card.w * (Math.abs(card.turn) < 0.04 ? 0.04 * card.face : card.turn);
+  if (card.w) mesh.scale.x = card.w * (Math.abs(card.turn) < 0.04 ? 0.04 * card.face : card.turn) * card.mirror;
   if (tint) {
     // vùng tối thì tranh tối theo, lại gần mới sáng rõ như có đèn rọi
     const k = THREE.MathUtils.smoothstep(camera.position.distanceTo(here), 3, 14);
@@ -159,9 +159,9 @@ function pedestal(scene, x, z, top, kind, wide, seed) {
   const r = rng(seed);
   const floor = seabedY(x, z);
   const height = Math.max(1, top - floor);
-  if (kind === 'sand') {
-    // cát thì vun thành đụn thoải, không chồng tảng như đá
-    const dune = new THREE.Mesh(mound, BASE.sand);
+  if (kind === 'sand' || kind === 'mud') {
+    // cát và bùn thì vun thành đụn thoải, không chồng tảng như đá
+    const dune = new THREE.Mesh(mound, BASE[kind]);
     dune.scale.set(wide * 2.4, height, wide * 2.4);
     dune.position.set(x, floor, z);
     scene.add(dune);
@@ -195,6 +195,7 @@ export function addSprites(scene, groups, { camera, lite = false, calm = false }
     const cards = [];
     const items = Array.from({ length: count }, (_, i) => {
       const card = createCard(sp.sprite, at.wave);
+      card.mirror = at.flip ? -1 : 1; // hình gốc quay mặt sang trái
       cards.push(card);
       const k = i === 0 ? 1 : 0.72 + rand() * 0.2;
       card.size = at.size * k;
@@ -223,7 +224,7 @@ export function addSprites(scene, groups, { camera, lite = false, calm = false }
         const ox = i ? (rand() - 0.5) * at.size * (school ? 2.2 : 0.8) : 0;
         const oy = i ? (rand() - 0.5) * at.size * (school ? 2.4 : 0.9) : 0;
         const oz = i ? (rand() - 0.5) * at.size * (school ? 3 : 1.4) : 0;
-        const [ax, ay, az] = { swim: [0.9, 0.25, 2.6], school: [1, 0.3, 3], hover: [0.35, 0.18, 0.55], glide: [1.1, 0.4, 3], surface: [1, 0.9, 3.4] }[at.move];
+        const [ax, ay, az] = { swim: [0.9, 0.25, 2.6], school: [1, 0.3, 3], hover: [0.35, 0.18, 0.55], glide: [1.1, 0.4, 3], surface: [1, 0.9, 3.4], drift: [0.6, 0.35, 1.4] }[at.move];
         move = (t, out = item.pos) => {
           const a = t * speed * (at.move === 'hover' ? 2.4 : 1) * 2 + ph * (school ? 0.2 : 1) - (school ? lag * 0.3 : -lag);
           const z = at.z + oz + Math.cos(a) * az;

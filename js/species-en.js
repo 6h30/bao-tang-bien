@@ -16,6 +16,8 @@ export const EN = {
     'than-mem': { name: 'Molluscs', note: 'Squid, octopus, snails and clams: soft bodies, many with a hard shell.' },
     'da-gai': { name: 'Echinoderms', note: 'Sea stars and their relatives, built around a centre.' },
     thu: { name: 'Marine mammals', note: 'They breathe air and feed their young on milk.' },
+    'san-ho': { name: 'Corals & anemones', note: 'Tiny animals that live in colonies, and in many species build a whole reef.' },
+    bam: { name: 'Seabed dwellers', note: 'Sponges, tube worms and kelp: they stay put and wait for the current to bring food.' },
   },
   status: {
     EN: 'Endangered (EN)',

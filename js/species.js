@@ -30,6 +30,8 @@ export const GROUPS = [
   { id: 'than-mem', name: 'Thân mềm', note: 'Mực, bạch tuộc, ốc và trai, cơ thể mềm, nhiều loài mang vỏ cứng.' },
   { id: 'da-gai', name: 'Da gai', note: 'Sao biển và họ hàng, cơ thể tỏa đều từ tâm.' },
   { id: 'thu', name: 'Thú biển', note: 'Thở bằng phổi và nuôi con bằng sữa.' },
+  { id: 'san-ho', name: 'San hô & hải quỳ', note: 'Những con vật nhỏ xíu sống thành tập đoàn, nhiều loài dựng nên cả một rạn.' },
+  { id: 'bam', name: 'Sinh vật bám đáy', note: 'Bọt biển, giun ống và tảo bẹ: bám yên một chỗ, đợi dòng nước mang thức ăn tới.' },
 ];
 
 export const STATUS = {
@@ -171,7 +173,7 @@ export const SPECIES = [
   },
 ];
 
-// loài 15–50: số liệu và hai thứ tiếng nằm trong species-more.js, chen vào đúng thứ tự đi trong đường hầm
+// loài 15–100: số liệu và hai thứ tiếng nằm trong species-more.js, chen vào đúng thứ tự đi trong đường hầm
 for (const { en, ...sp } of MORE) { SPECIES.push(sp); EN.species[sp.id] = en; }
 SPECIES.sort((a, b) => b.z - a.z);
 

@@ -8,7 +8,8 @@ export const MISSIONS = [
   { id: 'light', targets: ['den-long', 'can-cau', 'ca-mat-ong'], answer: 'can-cau', go: 'ca-mat-ong' },
 ];
 export const JELLIES = ['sua-trang', 'sua-tam-ma', 'sua-den', 'sua-soc-tim', 'sua-bom-su-tu', 'sua-dom-trang', 'sua-up-nguoc', 'sua-pha-le', 'sua-bong-ma'];
-export const BADGES = [...MISSIONS.map((m) => 'mission-' + m.id), 'jelly-9', 'ocean-explorer'];
+// mốc theo số dấu: 50 và 75 là huy hiệu giữa đường, đủ 100 là Ocean Explorer
+export const BADGES = [...MISSIONS.map((m) => 'mission-' + m.id), 'jelly-9', 'stamps-50', 'stamps-75', 'ocean-explorer'];
 
 const fresh = () => ({ version: VERSION, collectedIds: [], firstSeenAt: {}, badgeIds: [], missionProgress: {} });
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -61,7 +62,9 @@ export function createStore(storage, ids, { onProblem = () => {}, now = () => ne
   function award() {
     const due = MISSIONS.filter((m) => mission(m.id).done).map((m) => 'mission-' + m.id);
     if (JELLIES.every((id) => valid.has(id) && has(id))) due.push('jelly-9');
-    if (total >= 50 && count() === total) due.push('ocean-explorer');
+    if (total >= 50 && count() >= 50) due.push('stamps-50');
+    if (total >= 75 && count() >= 75) due.push('stamps-75');
+    if (total >= 100 && count() === total) due.push('ocean-explorer');
     const added = due.filter((id) => !data.badgeIds.includes(id));
     data.badgeIds.push(...added);
     return added;

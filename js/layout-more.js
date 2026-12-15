@@ -1,6 +1,7 @@
-// Chỗ đứng và kích thước hiển thị của 36 loài thêm vào. Kích thước là cỡ vẽ trong cảnh, không phải cỡ thật.
+// Chỗ đứng và kích thước hiển thị của 86 loài thêm vào (15–100). Kích thước là cỡ vẽ trong cảnh, không phải cỡ thật.
 // z: dọc đường hầm · side: phải 1, trái -1 · r: cách tim đường hầm theo phương ngang · y: cao hơn tim
-// move: swim, school, hover, glide, surface (gần mặt nước), stand (đứng trên mỏm đá, cát, bùn)
+// move: swim, school, hover, glide, drift (trôi chậm), surface (gần mặt nước), stand (đứng trên mỏm đá, cát, bùn)
+// flip: true khi hình gốc quay mặt sang trái
 // wave: kiểu uốn hình (xem sprites.js)
 export const LAYOUT = {
   'chinh-vuon': { group: 'xuong', dot: '#e8e2c4', z: -140, side: -1, r: 6.4, move: 'stand', base: 'sand', size: 1.9, count: 2, wave: 'sway' },
@@ -31,6 +32,58 @@ export const LAYOUT = {
   'riu-bac': { group: 'xuong', dot: '#cfd8ff', z: -300, side: -1, r: 6.2, y: 0.9, move: 'school', size: 0.7, count: 6, wave: 'fish' },
   'bo-bien-khong-lo': { group: 'giap-xac', dot: '#d2b8e0', z: -306, side: 1, r: 5.9, move: 'stand', base: 'rock', size: 1.5, count: 2, wave: 'still', walk: 0.25 },
   'rua-da': { group: 'bo-sat', dot: '#9db4c8', z: -268, side: -1, r: 7.6, y: 1.2, move: 'glide', size: 2.9, count: 1, speed: 0.08, wave: 'glide' },
+
+  // Đợt 51–100
+  'ca-bong-sao': { group: 'xuong', dot: '#86755d', z: -9, side: 1, r: 5.8, move: 'stand', base: 'mud', size: 1.5, count: 2, walk: 0.3, wave: 'still' },
+  'cua-bien-xanh': { group: 'giap-xac', dot: '#7f642b', z: -29, side: 1, r: 5.9, move: 'stand', base: 'mud', size: 2.3, count: 1, walk: 0.35, wave: 'claw' },
+  'sam-duoi-tam-giac': { group: 'giap-xac', dot: '#896639', z: -34, side: -1, r: 5.9, move: 'stand', base: 'mud', size: 2.0, count: 1, walk: 0.2, wave: 'still' },
+  'hau-rung-ngap-man': { group: 'than-mem', dot: '#8f7458', z: -42, side: 1, r: 5.7, move: 'stand', base: 'rock', size: 1.0, count: 3, wave: 'still' },
+  'oc-len': { group: 'than-mem', dot: '#8f6b49', z: -63, side: -1, r: 5.7, move: 'stand', base: 'mud', size: 0.85, count: 3, walk: 0.15, wave: 'still' },
+  'ca-ngua-gai': { group: 'xuong', dot: '#c14d34', z: -73, side: -1, r: 6.0, y: 0.4, move: 'hover', size: 1.3, count: 2, wave: 'sway' },
+  'ca-ngua-ba-cham': { group: 'xuong', dot: '#d6a621', z: -81, side: 1, r: 6.2, y: 0.8, move: 'hover', size: 1.3, count: 2, wave: 'sway' },
+  'ca-chia-voi-ca-sau': { group: 'xuong', dot: '#748526', z: -89, side: -1, r: 6.1, y: 0.2, move: 'hover', size: 2.6, count: 2, wave: 'fish' },
+  'hai-sam-cat': { group: 'da-gai', dot: '#ae8f69', z: -92, side: 1, r: 5.9, move: 'stand', base: 'sand', size: 1.9, count: 2, walk: 0.08, wave: 'still' },
+  'cau-gai-doi-mu': { group: 'da-gai', dot: '#c9612d', z: -97, side: -1, r: 5.8, move: 'stand', base: 'sand', size: 1.1, count: 2, walk: 0.1, wave: 'still' },
+  'tao-be-khong-lo': { group: 'bam', dot: '#bd8307', z: -101, side: 1, r: 6.6, move: 'stand', base: 'rock', size: 5.0, count: 2, wave: 'sway' },
+  'ca-map-bao-california': { group: 'sun', dot: '#9a8779', z: -103, side: -1, r: 8.0, y: 0.6, move: 'swim', size: 2.8, count: 2, speed: 0.1, wave: 'fish' },
+  'rai-ca-bien': { group: 'thu', dot: '#7d675a', z: -112, side: -1, r: 6.2, y: 6.0, move: 'surface', size: 2.4, count: 2, speed: 0.1, flip: true, wave: 'glide' },
+  'ca-garibaldi': { group: 'xuong', dot: '#ee5c05', z: -110, side: 1, r: 6.4, y: 1.0, move: 'swim', size: 1.3, count: 3, wave: 'fish' },
+  'ca-dau-cuu-california': { group: 'xuong', dot: '#ba4842', z: -114, side: 1, r: 6.6, y: 0.4, move: 'swim', size: 1.6, count: 2, wave: 'fish' },
+  'cau-gai-tim-thai-binh-duong': { group: 'da-gai', dot: '#7b3568', z: -119, side: -1, r: 5.8, move: 'stand', base: 'rock', size: 0.9, count: 3, walk: 0.08, wave: 'still' },
+  'sao-bien-huong-duong': { group: 'da-gai', dot: '#d96b31', z: -123, side: 1, r: 5.9, move: 'stand', base: 'rock', size: 2.2, count: 1, walk: 0.1, wave: 'still' },
+  'hai-cau-cang': { group: 'thu', dot: '#9e9283', z: -126, side: -1, r: 6.4, y: 5.6, move: 'surface', size: 3.0, count: 2, speed: 0.12, wave: 'fluke' },
+  'su-tu-bien-california': { group: 'thu', dot: '#a96d3c', z: -131, side: 1, r: 7.0, y: 5.8, move: 'surface', size: 3.6, count: 2, speed: 0.14, wave: 'fluke' },
+  'ca-buom-vay-soi': { group: 'xuong', dot: '#e4b20e', z: -138, side: 1, r: 6.2, y: 1.2, move: 'swim', size: 1.1, count: 2, wave: 'fish' },
+  'ca-mo-dau-gu': { group: 'xuong', dot: '#39917b', z: -142, side: -1, r: 8.4, y: 1.0, move: 'swim', size: 2.8, count: 3, wave: 'fish' },
+  'san-ho-ban': { group: 'san-ho', dot: '#ba6265', z: -146, side: -1, r: 6.4, move: 'stand', base: 'rock', size: 2.8, count: 1, wave: 'still' },
+  'san-ho-ngon-tay': { group: 'san-ho', dot: '#9c6c83', z: -143, side: 1, r: 6.0, move: 'stand', base: 'rock', size: 1.9, count: 1, wave: 'still' },
+  'hai-quy-dau-bong-bong': { group: 'san-ho', dot: '#dc5f62', z: -149.5, side: 1, r: 5.9, move: 'stand', base: 'rock', size: 1.7, count: 1, wave: 'sway' },
+  'san-ho-nao-me-cung': { group: 'san-ho', dot: '#829539', z: -158.5, side: 1, r: 6.0, move: 'stand', base: 'rock', size: 1.7, count: 1, wave: 'still' },
+  'san-ho-khoi': { group: 'san-ho', dot: '#c38e2b', z: -161, side: -1, r: 6.3, move: 'stand', base: 'rock', size: 2.4, count: 1, wave: 'still' },
+  'san-ho-nam': { group: 'san-ho', dot: '#e75d21', z: -166.5, side: 1, r: 5.9, move: 'stand', base: 'rock', size: 1.4, count: 2, wave: 'still' },
+  'san-ho-sup-lo': { group: 'san-ho', dot: '#c65868', z: -167, side: -1, r: 6.0, move: 'stand', base: 'rock', size: 1.8, count: 1, wave: 'still' },
+  'giun-cay-thong': { group: 'bam', dot: '#a48755', z: -171.5, side: -1, r: 5.8, move: 'stand', base: 'rock', size: 1.0, count: 3, wave: 'sway' },
+  'bot-bien-thung-lon': { group: 'bam', dot: '#af4544', z: -178, side: 1, r: 7.4, move: 'stand', base: 'rock', size: 2.4, count: 1, wave: 'still' },
+  'ca-chinh-to-ong': { group: 'xuong', dot: '#a38c6a', z: -180, side: -1, r: 6.0, y: -0.6, move: 'hover', size: 2.2, count: 1, wave: 'fish' },
+  'ca-da-ran': { group: 'xuong', dot: '#b15f44', z: -184, side: -1, r: 5.8, move: 'stand', base: 'rock', size: 1.2, count: 1, wave: 'still' },
+  'ca-ech-khong-lo': { group: 'xuong', dot: '#e55411', z: -187, side: 1, r: 5.8, move: 'stand', base: 'rock', size: 1.4, count: 1, wave: 'still' },
+  'muc-nang-ran-san-ho': { group: 'than-mem', dot: '#b88657', z: -186, side: -1, r: 7.2, y: 1.0, move: 'hover', size: 1.8, count: 1, wave: 'fish' },
+  'tom-go-mo-randall': { group: 'giap-xac', dot: '#d8523a', z: -189.5, side: -1, r: 5.7, move: 'stand', base: 'sand', size: 0.9, count: 1, walk: 0.1, wave: 'still' },
+  'ca-bong-cong-sinh-soc-cam': { group: 'xuong', dot: '#e79943', z: -191, side: -1, r: 6.0, y: -0.9, move: 'hover', size: 1.0, count: 2, wave: 'fish' },
+  'bach-tuoc-ngay': { group: 'than-mem', dot: '#b15b37', z: -192, side: 1, r: 5.9, move: 'stand', base: 'rock', size: 1.7, count: 1, walk: 0.2, wave: 'arms' },
+  'bach-tuoc-bat-chuoc': { group: 'than-mem', dot: '#a06d53', z: -196, side: -1, r: 5.8, move: 'stand', base: 'sand', size: 1.6, count: 1, walk: 0.25, wave: 'arms' },
+  'muc-nang-ruc-lua': { group: 'than-mem', dot: '#c77242', z: -200, side: -1, r: 7.0, y: -0.3, move: 'hover', size: 1.2, count: 2, wave: 'fish' },
+  'tom-bac-si-soc-trang': { group: 'giap-xac', dot: '#da5c3a', z: -200.5, side: 1, r: 5.7, move: 'stand', base: 'rock', size: 1.0, count: 2, walk: 0.08, wave: 'still' },
+  'sen-bien-tho-trang': { group: 'than-mem', dot: '#aa9994', z: -203, side: -1, r: 5.7, move: 'stand', base: 'rock', size: 0.75, count: 2, walk: 0.05, wave: 'still' },
+  'sen-bien-vu-cong-tay-ban-nha': { group: 'than-mem', dot: '#d12d26', z: -208, side: 1, r: 5.8, move: 'stand', base: 'rock', size: 1.6, count: 1, walk: 0.1, wave: 'glide' },
+  'muc-la': { group: 'than-mem', dot: '#ab896e', z: -216, side: 1, r: 7.6, y: 1.5, move: 'school', size: 1.2, count: 5, speed: 0.26, wave: 'fish' },
+  'ca-chinh-ruy-bang': { group: 'xuong', dot: '#5f7aa1', z: -218, side: -1, r: 6.0, y: -0.6, move: 'hover', size: 2.4, count: 1, wave: 'fish' },
+  'chien-thuyen-bo-dao-nha': { group: 'sua', dot: '#7069b1', z: -241, side: 1, r: 7.0, y: 4.6, move: 'drift', size: 2.6, count: 2, speed: 0.05, wave: 'pulse' },
+  'ca-map-xanh': { group: 'sun', dot: '#1c5a9e', z: -246, side: -1, r: 9.5, y: 2.2, move: 'swim', size: 4.8, count: 1, speed: 0.12, wave: 'fish' },
+  'sua-luoc-qua-oc-cho': { group: 'sua', dot: '#92a0bb', z: -265, side: -1, r: 6.4, y: 1.2, move: 'drift', size: 1.7, count: 3, speed: 0.05, wave: 'pulse' },
+  'ca-rong-den-thai-binh-duong': { group: 'xuong', dot: '#413534', z: -306, side: -1, r: 6.8, y: 1.0, move: 'hover', size: 2.4, count: 1, wave: 'fish' },
+  'giun-ong-khong-lo': { group: 'bam', dot: '#ba3338', z: -300, side: 1, r: 5.9, move: 'stand', base: 'rock', size: 2.6, count: 1, wave: 'sway' },
+  'muc-khong-lo': { group: 'than-mem', dot: '#bd4e45', z: -286, side: 1, r: 9.2, y: 1.5, move: 'hover', size: 5.5, count: 1, wave: 'fish' },
 
   // Phòng sứa: không đứng trong đường hầm, z chỉ để xếp thứ tự "loài trước, loài sau"
   'sua-tam-ma': { group: 'sua', dot: '#ffab4c', z: -255.1, room: true, wave: 'pulse' },

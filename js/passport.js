@@ -20,6 +20,8 @@ const TEXT = {
     'mission-fins': ['Những chiếc vây', 'Fins at sea'],
     'mission-light': ['Tìm ánh sáng', 'Find the light'],
     'jelly-9': ['Chín loài sứa', 'Nine jellies'],
+    'stamps-50': ['Năm mươi dấu', 'Fifty stamps'],
+    'stamps-75': ['Bảy mươi lăm dấu', 'Seventy-five stamps'],
     'ocean-explorer': ['Ocean Explorer', 'Ocean Explorer'],
   },
   problem: {
