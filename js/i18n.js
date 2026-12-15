@@ -34,6 +34,11 @@ const PAGE = {
   brand: 'The Sea Tunnel',
   openTank: 'Mini tank',
   openCatalog: 'Species',
+  passportName: 'Passport',
+  roomName: 'Jelly Gallery',
+  roomExit: '← Back to the tunnel',
+  roomNote: 'A themed exhibit: in the sea these nine do not all live in the same place. Swipe sideways to look around the room.',
+  jellyTurn: '✧ Side path to the Jelly Gallery',
   railAria: 'Water zones',
   hintDesk: 'Scroll to move forward · Drag to look around · Click an animal to see it up close',
   hintTouch: 'Swipe up to walk · Swipe sideways to look · Tap to see up close',
@@ -78,6 +83,9 @@ const PAGE = {
   endingTank: 'Build your own mini tank',
   fallback: 'This page needs a browser with WebGL. Try the latest Chrome, Edge or Safari.',
 };
+
+// bản app (iOS, Android) thay vài chữ riêng của nó trước khi trang đọc bảng này
+Object.assign(PAGE, globalThis.APP_PAGE);
 
 // bản tiếng Việt lấy thẳng từ trang lúc mới mở, nên không phải chép lại hai lần
 const texts = [...document.querySelectorAll('[data-i18n]')].map((el) => ({ el, key: el.dataset.i18n, vi: el.innerHTML }));

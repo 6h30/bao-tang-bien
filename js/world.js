@@ -17,6 +17,7 @@ bool inTunnel(vec3 p) { return length(vec2(p.x - tunnelX(p.z), p.y - tunnelY(p.z
 export function createWorld(scene, { lite = false } = {}) {
   const uTime = { value: 0 };
   const uCaustic = { value: 1 };
+  const uLinear = { value: 0 };   // 1 khi đồ họa mới vẽ qua hậu kỳ
   const tunnelMats = [];
   const rand = rng(7);
 
@@ -83,7 +84,7 @@ export function createWorld(scene, { lite = false } = {}) {
         varying vec2 vUv; varying vec3 vN; varying vec3 vView; varying vec3 vW;
         ${SURFACE_GLSL}
         void main() {
-          float f = pow(1.0 - abs(dot(normalize(vN), normalize(vView))), 3.0);
+          float f = pow(max(1.0 - abs(dot(normalize(vN), normalize(vView))), 0.0), 3.0);
           float streak = smoothstep(0.985, 1.0, sin(vUv.x * 21.0 + sin(vUv.y * 3.0)));
           float dist = length(vView);
           float fade = 1.0 - smoothstep(18.0, 55.0, dist);
@@ -126,6 +127,7 @@ export function createWorld(scene, { lite = false } = {}) {
     t.anisotropy = 8;
     return t;
   })();
+  const firstDeck = scene.children.length;
   const floorMat = track(new THREE.MeshStandardMaterial({ color: 0x2b4a5c, map: tile, roughness: 0.42, metalness: 0.25, side: THREE.DoubleSide }));
   floorMat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = uTime;
@@ -158,7 +160,10 @@ export function createWorld(scene, { lite = false } = {}) {
     scene.add(posts);
   }
 
+  const deck = scene.children.slice(firstDeck);   // sàn, đèn, tay vịn, cột
+
   // ---------- đáy biển có vân nắng ----------
+  let bedMesh = null;
   function withCaustics(mat, strength) {
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = uTime;
@@ -200,7 +205,8 @@ export function createWorld(scene, { lite = false } = {}) {
     g.setAttribute('aBlend', new THREE.BufferAttribute(muddy, 1));
     g.computeVertexNormals();
     const bed = withCaustics(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.9);
-    scene.add(new THREE.Mesh(g, drape(bed, 'cat-day', { size: 6, punch: 1.8, blend: 'bun', blendSize: 5, blendPunch: 1.1 })));
+    bedMesh = new THREE.Mesh(g, drape(bed, 'cat-day', { size: 6, punch: 1.8, blend: 'bun', blendSize: 5, blendPunch: 1.1 }));
+    scene.add(bedMesh);
   }
 
   // ---------- san hô, đá, cỏ biển ----------
@@ -263,6 +269,39 @@ export function createWorld(scene, { lite = false } = {}) {
   const ROCK = [0.04, 0.35, 1, 0.3, 0.55];
   const GRASS = [0.1, 1, 0.18, 0.03, 0];
 
+  const scattered = [];
+  // chia theo từng khúc 40 đơn vị: khúc ngoài tầm nhìn (đã chìm trong sương nước) thì khỏi vẽ
+  const CHUNK = 40, chunks = new Map();
+  const chunk = (k) => {
+    let g = chunks.get(k);
+    if (!g) {
+      g = new THREE.Group();
+      g.userData.z = (k + 0.5) * CHUNK;
+      scene.add(g);
+      chunks.set(k, g);
+    }
+    return g;
+  };
+  function split(mesh, geo, mat) {
+    const at = new THREE.Matrix4(), c = new THREE.Color(), byZ = new Map();
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, at);
+      const k = Math.floor(at.elements[14] / CHUNK);
+      if (!byZ.has(k)) byZ.set(k, []);
+      byZ.get(k).push(i);
+    }
+    return [...byZ].map(([k, list]) => {
+      const part = new THREE.InstancedMesh(geo, mat, list.length);
+      list.forEach((i, n) => {
+        mesh.getMatrixAt(i, at); part.setMatrixAt(n, at);
+        mesh.getColorAt(i, c); part.setColorAt(n, c);
+      });
+      part.computeBoundingSphere();
+      chunk(k).add(part);
+      scattered.push(part);
+      return part;
+    });
+  }
   function scatter(geo, mat, count, colors, { scale = [0.7, 1.7], near = 5.6, spread = 17, sink = 0.1, density = CORAL } = {}) {
     const mesh = new THREE.InstancedMesh(geo, mat, count);
     const c = new THREE.Color();
@@ -280,8 +319,7 @@ export function createWorld(scene, { lite = false } = {}) {
     }
     mesh.count = i;
     s.set(1, 1, 1);
-    scene.add(mesh);
-    return mesh;
+    return split(mesh, geo, mat);
   }
 
   const coralMat = (name, skin) => drape(withCaustics(new THREE.MeshLambertMaterial({ emissive: 0x120a10, side: THREE.DoubleSide }), 0.28), name, skin);
@@ -305,12 +343,12 @@ export function createWorld(scene, { lite = false } = {}) {
     }), 0.2);
     const fans = scatter(mergeGeometries([card(1, 1, 0), card(0.8, 0.8, 1.15)]), mat, Math.round(95 * n),
       [0xffffff, 0xffb8c8, 0xffe08a, 0xff9a8a], { scale: [1.3, 2.6], sink: 0.05 });
-    fans.visible = false;
+    for (const f of fans) f.visible = false;
     loadImage('quat-bien', (tex) => {
       tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
       mat.map = mat.emissiveMap = tex;
       mat.needsUpdate = true;
-      fans.visible = true;
+      for (const f of fans) f.visible = true;
     });
   }
 
@@ -349,13 +387,17 @@ export function createWorld(scene, { lite = false } = {}) {
         map: tex, emissiveMap: tex, emissive: 0x3c3c3c, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true,
       });
       skin.onBeforeCompile = mat.onBeforeCompile;
-      grass.geometry = mergeGeometries(cards);
-      grass.material = skin;
+      const tufts = mergeGeometries(cards);
+      for (const part of grass) {
+        part.geometry = tufts;
+        part.material = skin;
+        part.computeBoundingSphere();
+      }
     });
   }
 
   // ---------- mặt nước phía trên ----------
-  const surfUniforms = { uTime, uOpacity: { value: 1 }, uForest: { value: 1 } };
+  const surfUniforms = { uTime, uLinear, uOpacity: { value: 1 }, uForest: { value: 1 } };
   const surface = new THREE.Mesh(
     new THREE.PlaneGeometry(160, 160),
     new THREE.ShaderMaterial({
@@ -365,7 +407,7 @@ export function createWorld(scene, { lite = false } = {}) {
         varying vec3 vW;
         void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: /* glsl */`
-        uniform float uTime; uniform float uOpacity; uniform float uForest; varying vec3 vW;
+        uniform float uTime; uniform float uOpacity; uniform float uForest; uniform float uLinear; varying vec3 vW;
         ${CAUSTIC_GLSL}
         ${SURFACE_GLSL}
         void main() {
@@ -374,14 +416,15 @@ export function createWorld(scene, { lite = false } = {}) {
           float d = length(vW.xz - cameraPosition.xz);
           float sunPatch = 1.0 - smoothstep(0.0, 24.0, length(vW.xz - cameraPosition.xz - vec2(4.0, -15.0)));
           float a = (c * (0.68 + sunPatch * 0.5) + 0.04 + uForest * 0.07 + sunPatch * sunPatch * 0.3) * (1.0 - smoothstep(16.0, 84.0, d)) * uOpacity;
-          gl_FragColor = vec4(mix(vec3(0.55, 0.92, 1.0), vec3(0.92, 1.0, 0.97), sunPatch), a);
+          vec3 col = mix(vec3(0.55, 0.92, 1.0), vec3(0.92, 1.0, 0.97), sunPatch);
+          gl_FragColor = vec4(mix(col, pow(col, vec3(2.2)), uLinear), a);
         }`,
     })
   );
   surface.rotation.x = Math.PI / 2;
   scene.add(surface);
 
-  const skyUniforms = { uForest: { value: 1 } };
+  const skyUniforms = { uForest: { value: 1 }, uLinear };
   const sky = new THREE.Mesh(
     new THREE.PlaneGeometry(340, 340),
     new THREE.ShaderMaterial({
@@ -391,14 +434,14 @@ export function createWorld(scene, { lite = false } = {}) {
         varying vec3 vW;
         void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: /* glsl */`
-        uniform float uForest; varying vec3 vW;
+        uniform float uForest; uniform float uLinear; varying vec3 vW;
         void main() {
           float d = length(vW.xz - cameraPosition.xz);
           vec2 q = vW.xz * 0.11;
           float n = sin(q.x + sin(q.y * 0.7) * 1.8) * sin(q.y * 0.8 + sin(q.x * 1.3)) + 0.5 * sin(q.x * 2.3 + q.y * 1.7) * sin(q.y * 2.9 - q.x);
           vec3 col = mix(vec3(0.5, 0.74, 0.9), vec3(0.95, 0.98, 0.97), smoothstep(-0.1, 0.95, n));
           col = mix(col, vec3(0.8, 0.92, 0.86), smoothstep(10.0, 90.0, d));
-          gl_FragColor = vec4(col, uForest * (1.0 - smoothstep(80.0, 165.0, d)) * 0.88);
+          gl_FragColor = vec4(mix(col, pow(col, vec3(2.2)), uLinear), uForest * (1.0 - smoothstep(80.0, 165.0, d)) * 0.88);
         }`,
     })
   );
@@ -410,12 +453,12 @@ export function createWorld(scene, { lite = false } = {}) {
     new THREE.PlaneGeometry(160, 160),
     new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      uniforms: { uTime },
+      uniforms: { uTime, uLinear },
       vertexShader: /* glsl */`
         varying vec3 vW;
         void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: /* glsl */`
-        uniform float uTime; varying vec3 vW;
+        uniform float uTime; uniform float uLinear; varying vec3 vW;
         ${CAUSTIC_GLSL}
         ${SURFACE_GLSL}
         void main() {
@@ -423,7 +466,7 @@ export function createWorld(scene, { lite = false } = {}) {
           float c = caustic(vW.xz * 0.09, uTime * 0.3);
           float d = length(vW.xz - cameraPosition.xz);
           vec3 col = mix(vec3(0.12, 0.36, 0.30), vec3(0.72, 0.88, 0.82), c * 0.6 + smoothstep(8.0, 60.0, d) * 0.8);
-          gl_FragColor = vec4(col, 0.74);
+          gl_FragColor = vec4(mix(col, pow(col, vec3(2.2)), uLinear), 0.74);
         }`,
     })
   );
@@ -487,9 +530,17 @@ export function createWorld(scene, { lite = false } = {}) {
 
   return {
     uTime,
+    // cho đồ họa mới (js/gfx) thay từng phần
+    parts: {
+      old: [glass, bedMesh, ribs, ...deck],   // ống kính, đáy, gọng, sàn, đèn, tay vịn
+      scattered,                              // san hô, đá, cỏ rải theo khúc
+      ambient: [snow, bubbles],
+      surface, sky, rays: updateRays.meshes, uLinear,
+    },
     update(dt, t, camPos, light, focusMix) {
       uTime.value = t;
       uCaustic.value = light;
+      for (const g of chunks.values()) g.visible = Math.abs(g.userData.z - camPos.z) < 125;
       const level = surfaceY(camPos.z), forest = mangroveK(camPos.z);
       surface.position.set(camPos.x, level, camPos.z);
       surfUniforms.uOpacity.value = light;

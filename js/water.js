@@ -106,7 +106,7 @@ export function createRays(scene, { lite = false } = {}) {
     scene.add(mesh);
   }
 
-  return (t, camPos, light) => {
+  const update = (t, camPos, light) => {
     for (const ray of rays) {
       const u = ray.userData;
       while (u.z > camPos.z + 6) u.z -= SPAN;
@@ -123,4 +123,6 @@ export function createRays(scene, { lite = false } = {}) {
       ray.rotation.set(0, Math.atan2(camPos.x - x, camPos.z - u.z), -0.24);
     }
   };
+  update.meshes = rays;
+  return update;
 }

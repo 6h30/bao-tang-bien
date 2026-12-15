@@ -11,6 +11,7 @@
 
 import { lang, onLang } from './i18n.js';
 import { EN } from './species-en.js';
+import { MORE } from './species-more.js';
 
 export const ZONES = [
   { id: 'ngap-man', name: 'Rừng ngập mặn', short: 'Ngập mặn', from: 0, note: 'Cửa sông nước lợ, rễ cây đan nhau làm nơi ương con cho biển.' },
@@ -26,21 +27,27 @@ export const GROUPS = [
   { id: 'bo-sat', name: 'Bò sát biển', note: 'Thở bằng phổi nên phải ngoi lên lấy hơi.' },
   { id: 'giap-xac', name: 'Giáp xác', note: 'Vỏ cứng bọc ngoài, chân phân đốt.' },
   { id: 'sua', name: 'Sứa', note: 'Không xương sống, thân trong và mềm.' },
+  { id: 'than-mem', name: 'Thân mềm', note: 'Mực, bạch tuộc, ốc và trai, cơ thể mềm, nhiều loài mang vỏ cứng.' },
+  { id: 'da-gai', name: 'Da gai', note: 'Sao biển và họ hàng, cơ thể tỏa đều từ tâm.' },
+  { id: 'thu', name: 'Thú biển', note: 'Thở bằng phổi và nuôi con bằng sữa.' },
 ];
 
 export const STATUS = {
   EN: { label: 'Nguy cấp (EN)', color: '#ff8f7a' },
   VU: { label: 'Sẽ nguy cấp (VU)', color: '#f3c969' },
   LC: { label: 'Ít quan ngại (LC)', color: '#6fd6a0' },
+  CR: { label: 'Cực kỳ nguy cấp (CR)', color: '#ff6f61' },
+  NT: { label: 'Sắp bị đe dọa (NT)', color: '#c9dc7a' },
+  DD: { label: 'Thiếu dữ liệu (DD)', color: '#a9c1d6' },
   NE: { label: 'Chưa được đánh giá (NE)', color: '#a9c1d6' },
   VAR: { label: 'Khác nhau tùy loài', color: '#a9c1d6' },
   UNK: { label: 'Chưa rõ, cần tra lại', color: '#a9c1d6' },
 };
 
 export const STATUS_GROUPS = [
-  { id: 'can', name: 'Cần được bảo vệ', note: 'Nguy cấp và sẽ nguy cấp.', has: ['EN', 'VU'] },
-  { id: 'it', name: 'Hiện ít đáng lo', note: 'Vẫn cần giữ gìn nơi sống.', has: ['LC'] },
-  { id: 'chua', name: 'Chưa đủ thông tin chung', note: 'Chưa được đánh giá, chưa tra được, hoặc là cả một họ nhiều loài.', has: ['NE', 'VAR', 'UNK'] },
+  { id: 'can', name: 'Cần được bảo vệ', note: 'Nguy cấp và sẽ nguy cấp.', has: ['CR', 'EN', 'VU'] },
+  { id: 'it', name: 'Hiện ít đáng lo', note: 'Vẫn cần giữ gìn nơi sống.', has: ['NT', 'LC'] },
+  { id: 'chua', name: 'Chưa đủ thông tin chung', note: 'Chưa được đánh giá, chưa tra được, hoặc là cả một họ nhiều loài.', has: ['DD', 'NE', 'VAR', 'UNK'] },
 ];
 
 // Thứ tự trong mảng này chính là thứ tự đi trong đường hầm.
@@ -163,6 +170,10 @@ export const SPECIES = [
     more: 'Chiếc cần thật ra là một tia vây lưng đã biến đổi hình dạng.',
   },
 ];
+
+// loài 15–50: số liệu và hai thứ tiếng nằm trong species-more.js, chen vào đúng thứ tự đi trong đường hầm
+for (const { en, ...sp } of MORE) { SPECIES.push(sp); EN.species[sp.id] = en; }
+SPECIES.sort((a, b) => b.z - a.z);
 
 // đổi ngôn ngữ thì thay chữ ngay trên các mảng ở trên, nơi nào đang dùng cũng thấy theo
 const TABLES = [[ZONES, EN.zones], [GROUPS, EN.groups], [STATUS_GROUPS, EN.statusGroups], [SPECIES, EN.species],

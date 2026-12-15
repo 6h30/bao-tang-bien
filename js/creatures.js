@@ -197,6 +197,7 @@ function addEyes(group, x, y, z, r, iris = eyeWhite) {
     const p = new THREE.Mesh(eyeGeo, eyeBlack);
     p.scale.set(r * 0.62, r * 0.62, r * 0.4);
     p.position.set(x + r * 0.12, y, side * (z + r * 0.34));
+    w.userData.eye = p.userData.eye = r;
     group.add(w, p);
   }
 }
@@ -873,7 +874,7 @@ function jellyMaterial(u, color, base, edge) {
     fragmentShader: /* glsl */`
       uniform vec3 uColor; uniform float uBase, uEdge; varying vec3 vN; varying vec3 vV; varying float vRim;
       void main() {
-        float f = pow(1.0 - abs(dot(normalize(vN + 0.0001), normalize(vV))), 2.0);
+        float f = pow(max(1.0 - abs(dot(normalize(vN + 0.0001), normalize(vV))), 0.0), 2.0);
         float far = exp(-dot(vV, vV) * 0.0007);
         gl_FragColor = vec4(uColor, (uBase + f * uEdge) * far);
         #include <colorspace_fragment>
@@ -931,40 +932,112 @@ function makeJelly() {
 }
 
 // ---------------- hải quỳ ----------------
-function makeAnemone(uTime) {
-  const parts = [], r = rng(41);
-  const base = new THREE.Color(0x8e4f7d), tipColor = new THREE.Color(0xffc2cf), c = new THREE.Color();
-  for (let i = 0; i < 130; i++) {
-    const len = 0.5 + r() * 0.4;
-    const g = new THREE.CylinderGeometry(0.028, 0.042, len, 6, 6, false);
-    g.translate(0, len / 2, 0);
-    const p = g.attributes.position, col = new Float32Array(p.count * 3);
-    for (let k = 0; k < p.count; k++) c.copy(base).lerp(tipColor, Math.pow(p.getY(k) / len, 2)).toArray(col, k * 3);
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const a0 = r() * 6.28, d = Math.sqrt(r());
-    const tip = new THREE.SphereGeometry(0.043, 7, 6);
-    tip.translate(0, len, 0);
-    const tc = new Float32Array(tip.attributes.position.count * 3);
-    for (let k = 0; k < tip.attributes.position.count; k++) tipColor.toArray(tc, k * 3);
-    tip.setAttribute('color', new THREE.BufferAttribute(tc, 3));
-    for (const part of [g, tip]) {
-      part.rotateZ(-Math.cos(a0) * d * 1.1);
-      part.rotateX(Math.sin(a0) * d * 1.1);
-      part.translate(Math.cos(a0) * d * 0.55, (1 - d * d) * 0.18, Math.sin(a0) * d * 0.55);
-      parts.push(part);
+// một xúc tu: ống cong thon dần, phình nhẹ gần ngọn (kiểu hải quỳ đầu bóng)
+function tentacleGeo(from, out, len, thick, bulb, droop, colors, phase) {
+  // các vòng dày dần về ngọn để đầu tua được bo tròn
+  const KS = [0, 0.14, 0.28, 0.42, 0.55, 0.66, 0.75, 0.83, 0.9, 0.95, 0.982, 1], SEG = KS.length - 1, SIDES = 7;
+  // uốn chữ S nhẹ: hai điểm điều khiển lệch về hai phía
+  const side = new THREE.Vector3(-out.z, 0, out.x).normalize().multiplyScalar(len * 0.2 * Math.sin(phase * 3.0));
+  const c1 = from.clone().addScaledVector(out, len * 0.38).add(side);
+  const c2 = from.clone().addScaledVector(out, len * 0.72).addScaledVector(side, -0.7);
+  const tip = from.clone().addScaledVector(out, len);
+  tip.y -= droop * len;
+  const curve = new THREE.CubicBezierCurve3(from, c1, c2, tip);
+  const frames = curve.computeFrenetFrames(SEG, false);
+  const pos = [], col = [], sway = [], idx = [];
+  const c = new THREE.Color(), v = new THREE.Vector3(), centre = new THREE.Vector3();
+  for (let i = 0; i <= SEG; i++) {
+    const k = KS[i];
+    curve.getPoint(k, centre);
+    // gốc to, thân thon, bầu gần ngọn rồi tròn đầu
+    const swell = bulb * Math.exp(-(((k - 0.83) / 0.12) ** 2));
+    const cap = k > 0.9 ? Math.sqrt(Math.max(0.02, 1 - ((k - 0.9) / 0.1) ** 2)) : 1;
+    const r = thick * (1 - 0.34 * k + swell) * cap;
+    if (k < 0.55) c.copy(colors.base).lerp(colors.mid, k / 0.55);
+    else c.copy(colors.mid).lerp(colors.tip, (k - 0.55) / 0.45);
+    for (let j = 0; j <= SIDES; j++) {
+      const a = (j / SIDES) * Math.PI * 2;
+      v.copy(centre)
+        .addScaledVector(frames.normals[i], Math.cos(a) * r)
+        .addScaledVector(frames.binormals[i], Math.sin(a) * r);
+      pos.push(v.x, v.y, v.z);
+      col.push(c.r, c.g, c.b);
+      sway.push(k, phase);
     }
   }
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0x2a0f22, roughness: 0.7 });
+  for (let i = 0; i < SEG; i++) {
+    for (let j = 0; j < SIDES; j++) {
+      const a = i * (SIDES + 1) + j, b = a + 1, d = a + SIDES + 1, e = d + 1;
+      idx.push(a, b, d, b, e, d);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('aSway', new THREE.Float32BufferAttribute(sway, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+function makeAnemone(uTime) {
+  const parts = [], r = rng(41);
+  const colors = { base: new THREE.Color(0x4a2440), mid: new THREE.Color(0x96527a), tip: new THREE.Color(0xe9a9ae) };
+  const own = { base: new THREE.Color(), mid: new THREE.Color(), tip: new THREE.Color() };
+  const COUNT = 250, GOLD = 2.39996;
+  const from = new THREE.Vector3(), out = new THREE.Vector3();
+  for (let i = 0; i < COUNT; i++) {
+    // rải theo xoắn hướng dương trên đĩa miệng: kín đều, giữa chừa một lỗ nhỏ
+    const d = Math.sqrt((i + 6) / (COUNT + 6)), a = i * GOLD + (r() - 0.5) * 0.5;
+    from.set(Math.cos(a) * d * 0.62, 0.27 - d * d * 0.16, Math.sin(a) * d * 0.62);
+    const lean = 0.18 + d * d * 1.15 + (r() - 0.5) * 0.45;
+    const turn = a + (r() - 0.5) * 0.9;
+    out.set(Math.cos(turn) * Math.sin(lean), Math.cos(lean), Math.sin(turn) * Math.sin(lean)).normalize();
+    const shade = (r() - 0.5) * 0.12;
+    for (const key of ['base', 'mid', 'tip']) own[key].copy(colors[key]).offsetHSL((r() - 0.5) * 0.02, 0, shade);
+    parts.push(tentacleGeo(from, out, 0.3 + r() * 0.34 + d * 0.12, 0.029 + r() * 0.01, 0.2 + r() * 0.45, 0.14 + d * d * 0.62 * r(), own, r() * 6.28));
+  }
+  // thân và đĩa miệng
+  const profile = [[0.02, -0.22], [0.36, -0.2], [0.3, -0.04], [0.42, 0.12], [0.66, 0.11], [0.62, 0.17], [0.34, 0.25], [0.09, 0.27], [0.04, 0.22]]
+    .map(([x, y]) => new THREE.Vector2(x, y));
+  const body = new THREE.LatheGeometry(profile, 36);
+  const n = body.attributes.position.count, bc = new Float32Array(n * 3), c = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    const x = body.attributes.position.getX(i), y = body.attributes.position.getY(i), z = body.attributes.position.getZ(i);
+    c.copy(colors.base).offsetHSL(0, 0, Math.sin(Math.atan2(z, x) * 24) * 0.035 + y * 0.1).toArray(bc, i * 3);
+  }
+  body.setAttribute('color', new THREE.BufferAttribute(bc, 3));
+  body.setAttribute('aSway', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+  body.deleteAttribute('uv');
+  parts.push(body);
+
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = uTime;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uTime;')
+      .replace('#include <common>', '#include <common>\nuniform float uTime; attribute vec2 aSway; varying float vTip;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        float h = max(position.y, 0.0);
-        transformed.x += sin(uTime * 1.5 + position.z * 5.0 + h * 3.0) * h * h * 0.18;
-        transformed.z += cos(uTime * 1.2 + position.x * 5.0) * h * h * 0.14;`);
+        vTip = aSway.x;
+        float bend = aSway.x * aSway.x;
+        // một nhịp sóng chung của dòng nước, thêm nhịp riêng từng tua
+        float tide = sin(uTime * 0.9 + position.x * 2.2 + position.z * 1.7);
+        transformed.x += (tide * 0.11 + sin(uTime * 1.9 + aSway.y - aSway.x * 2.6) * 0.055) * bend;
+        transformed.z += (cos(uTime * 0.75 + position.z * 2.4) * 0.07 + cos(uTime * 1.6 + aSway.y * 1.3 - aSway.x * 2.2) * 0.05) * bend;
+        transformed.y += sin(uTime * 1.4 + aSway.y) * 0.025 * bend;`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vTip;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        {
+          // thịt trong mờ: viền và ngọn hửng sáng, gốc chìm trong bóng
+          float rim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.0);
+          totalEmissiveRadiance += diffuseColor.rgb * (0.07 + rim * 0.28 + smoothstep(0.72, 1.0, vTip) * 0.14);
+          diffuseColor.rgb *= 0.55 + 0.45 * smoothstep(0.0, 0.5, vTip + 0.1);
+        }`);
   };
-  return new THREE.Mesh(mergeGeometries(parts), mat);
+  mat.customProgramCacheKey = () => 'anemone';
+  const mesh = new THREE.Mesh(mergeGeometries(parts), mat);
+  mesh.geometry.computeBoundingSphere();
+  return mesh;
 }
 
 // ---------------- rừng ngập mặn ----------------
@@ -1089,6 +1162,7 @@ function makeCrab() {
     const eye = new THREE.Mesh(eyeGeo, eyeBlack);
     eye.scale.setScalar(0.033);
     eye.position.set(0.458, 0.212, side * 0.163);
+    eye.userData.eye = 0.033;
     g.add(eye);
   }
 
@@ -1267,10 +1341,10 @@ export function createCreatures(scene, uTime, { lite = false } = {}) {
   // cá thòi lòi nằm trên bãi bùn nhô khỏi mặt nước
   {
     const rootMat = drape(new THREE.MeshLambertMaterial({ color: 0x7d6650, emissive: 0x1a120a }), 'vo-cay', { size: 1.1, punch: 1.35 });
-    const wetMud = drape(new THREE.MeshLambertMaterial({ color: 0x6e5638, emissive: 0x30220f, side: THREE.DoubleSide }), 'bun', mudSkin);
+    const wetMud = drape(new THREE.MeshLambertMaterial({ color: 0x6e5638, emissive: 0x1c1309, side: THREE.DoubleSide }), 'bun', mudSkin);
     const homes = [[1, Z['thoi-loi']], [-1, Z['thoi-loi'] - 4]].map(([side, z], n) => {
-      const x = axisX(z) + side * (R + 1.8), y = surfaceY(z) + 0.14;
-      scene.add(mudShelf(x, z, y, side, wetMud, rootMat, 2 + n * 3));
+      const x = axisX(z) + side * (R + 3.6), y = surfaceY(z) + 0.1;
+      scene.add(mudShelf(x, z, y, side, wetMud, rootMat, 2 + n * 3, { near: 1.5, far: 2.9, long: 2.5 }));
       return { x, y, z, side };
     });
     const bulbMat = new THREE.MeshStandardMaterial({ color: 0x8a7a48, roughness: 0.6, emissive: 0x1c1808 });
@@ -1648,17 +1722,39 @@ export function createCreatures(scene, uTime, { lite = false } = {}) {
     }));
   }
 
+  // mắt là quả cầu rời, mỗi con bốn lệnh vẽ: ở xa chỉ còn một hai điểm ảnh thì giấu đi
+  for (const g of Object.values(groups)) {
+    for (const it of g.items) {
+      it.eyes = [];
+      it.obj.traverse((o) => { if (o.userData.eye) it.eyes.push(o); });
+    }
+  }
+
   return {
     groups,
-    update(dt, t) {
-      for (const g of Object.values(groups)) for (const it of g.items) it.update(dt, t);
+    // eyePos: vị trí máy quay; walkZ: chỗ người xem đang đứng. Bỏ trống thì cập nhật hết.
+    update(dt, t, eyePos, walkZ) {
+      for (const g of Object.values(groups)) {
+        const far = walkZ !== undefined && Math.abs(g.z - walkZ) > 110;
+        for (const it of g.items) {
+          it.obj.visible = !far;
+          if (far) continue;
+          it.update(dt, t);
+          if (!eyePos || !it.eyes.length) continue;
+          const d2 = eyePos.distanceToSquared(it.pos);
+          for (const e of it.eyes) {
+            const reach = Math.max(12, e.userData.eye * 620);
+            e.visible = d2 < reach * reach;
+          }
+        }
+      }
       for (const fn of extras) fn(dt, t);
     },
   };
 }
 
 // cho tools/xuat-khuon.html: khuôn thân cá để vẽ da bên ngoài
-export { fishKit };
+export { fishKit, swimMaterial, makeManta, makeTurtle, makeJelly };
 export const SKIN_SPECS = {
   'thoi-loi': mudskipperSpec, 'mang-ro': archerSpec, 'khoang-co': clownSpec, 'duoi-gai': tangSpec,
   napoleon: napoleonSpec, 'ca-map': sharkSpec, 'ca-trich': sardineSpec, 'den-long': lanternSpec, 'can-cau': anglerSpec,

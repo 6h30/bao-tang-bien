@@ -59,6 +59,18 @@ export function createSound() {
       if (!on) return;
       bubble(0); bubble(0.09); bubble(0.2, 0.08);
     },
+    // tiếng đóng dấu: một nhịp trầm, ngắn
+    thud() {
+      if (!on) return;
+      const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.setValueAtTime(170, t);
+      o.frequency.exponentialRampToValueAtTime(60, t + 0.12);
+      g.gain.setValueAtTime(0.22, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      o.connect(g).connect(master);
+      o.start(t);
+      o.stop(t + 0.2);
+    },
     depth(k) {
       if (on && filter) filter.frequency.setTargetAtTime(520 - k * 300, ctx.currentTime, 0.5);
     },

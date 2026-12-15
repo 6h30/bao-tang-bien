@@ -75,52 +75,82 @@ export const shelfLift = (outward) => SHELF_SLOPE * Math.min(1.5, outward);
 
 export function mudShelf(x, z, topY, side, mat, rootMat, seed = 1, { near = 2.2, far = 3.8, long = 3.6 } = {}) {
   const lift = (px) => shelfLift(side * (px - x));
-  const rings = 12, around = 40, pos = [], idx = [];
+  const rings = 12, around = 56, pos = [], idx = [];
   const edge = (u, a) => {
     const c = Math.cos(a), s = Math.sin(a);
     const wob = 1 + (Math.sin(a * 3 + seed) * 0.14 + Math.sin(a * 7 - seed) * 0.07) * u;
     return [x + side * u * c * (c > 0 ? far : near) * wob, z + u * s * long * wob];
   };
-  for (const top of [true, false]) {
-    const start = pos.length / 3;
-    for (let i = 0; i <= rings; i++) {
-      const u = i / rings;
-      const drop = 0.3 * THREE.MathUtils.smoothstep(u, 0.35, 1);
-      for (let j = 0; j <= around; j++) {
-        const [px, pz] = edge(u, (j / around) * Math.PI * 2);
-        const lump = Math.sin(px * 4 + seed) * Math.sin(pz * 3) * 0.07 * THREE.MathUtils.smoothstep(u, 0.4, 0.8) * (1 - u);
-        pos.push(px, lift(px) + (top ? topY - drop + lump : topY - 0.3 - 0.55 * (1 - u * u)), pz);
-      }
+  // mặt bãi rồi mép bùn cuộn tròn vào trong: một ụ đất thấp được chùm rễ đỡ lên, không phải cột hay tấm ván
+  const floor = seabedY(x, z) - 0.5;
+  const surfaceAt = (u, a) => {
+    const [px, pz] = edge(u, a);
+    const drop = 0.3 * THREE.MathUtils.smoothstep(u, 0.35, 1) + 0.25 * THREE.MathUtils.smoothstep(u, 0.75, 1);
+    const lump = Math.sin(px * 4 + seed) * Math.sin(pz * 3) * 0.09 * THREE.MathUtils.smoothstep(u, 0.4, 0.8);
+    return [px, lift(px) + topY - drop + lump, pz];
+  };
+  const down = 9;
+  for (let i = 0; i <= rings + down; i++) {
+    for (let j = 0; j <= around; j++) {
+      const a = (j % around) / around * Math.PI * 2;
+      if (i <= rings) { pos.push(...surfaceAt(i / rings, a)); continue; }
+      const k = (i - rings) / down;
+      const [rx, ry, rz] = surfaceAt(1, a);
+      const shrink = Math.max(0, Math.cos(k * Math.PI * 0.5));
+      const ragged = 1 + (Math.sin(a * 9 + seed + k * 6) * 0.1 + Math.sin(a * 17 - k * 9) * 0.06) * Math.sin(k * Math.PI);
+      const belly = 1.25 + Math.sin(a * 5 + seed) * 0.25 + Math.sin(a * 13) * 0.12;
+      const y = THREE.MathUtils.lerp(ry, topY - 0.9 - belly * 0.4, Math.sin(k * Math.PI * 0.5));
+      pos.push(x + (rx - x) * shrink * ragged, y, z + (rz - z) * shrink * ragged);
     }
-    for (let i = 0; i < rings; i++) {
-      for (let j = 0; j < around; j++) {
-        const a = start + i * (around + 1) + j, b = a + 1, c = a + around + 1, d = c + 1;
-        idx.push(a, c, b, b, c, d);
-      }
+  }
+  for (let i = 0; i < rings + down; i++) {
+    for (let j = 0; j < around; j++) {
+      const a = i * (around + 1) + j, b = a + 1, c = a + around + 1, d = c + 1;
+      idx.push(a, c, b, b, c, d);
     }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  const tint = [];
+  for (let i = 0; i < pos.length; i += 3) {
+    const wet = THREE.MathUtils.smoothstep(topY - pos[i + 1], 0.25, 1.5);
+    tint.push(1 - 0.62 * wet, 1 - 0.45 * wet, 1 - 0.48 * wet);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
+  mat.vertexColors = true;
   g.setIndex(idx);
   g.computeVertexNormals();
   const shelf = new THREE.Group();
   shelf.add(new THREE.Mesh(g, mat));
 
+  // chùm rễ chống uốn vòng cung như rễ cây đước quanh đó, đỡ lấy ụ bùn
   const r = rng(700 + seed), roots = [];
-  const floor = seabedY(x, z) - 0.3;
-  for (let i = 0; i < 18; i++) {
-    const a = (i / 18) * Math.PI * 2 + r() * 0.3;
-    const [sx, sz] = edge(0.3 + r() * 0.35, a);
-    const [ex, ez] = edge(0.62 + r() * 0.35, a);
-    const y0 = topY + lift(sx) - 0.55;
+  for (let i = 0; i < 30; i++) {
+    const a = (i / 30) * Math.PI * 2 + (r() - 0.5) * 0.7;
+    const [sx, sy, sz] = surfaceAt(0.3 + r() * 0.6, a);
+    const out = side * (sx - x) > 0;
+    const reach = out ? 1.4 + r() * 1.3 : 1.05 + r() * 0.25;
+    const lean = (r() - 0.5) * 1.4;
+    const at = (f, y) => new THREE.Vector3(x + (sx - x) * f, y, z + (sz - z) * f + lean * Math.max(0, f - 0.7));
+    const start = sy - 0.45 - r() * 0.5;
+    const thick = 0.06 + r() * 0.07;
     roots.push(tube([
-      new THREE.Vector3(sx, y0, sz),
-      new THREE.Vector3((sx + ex) / 2, y0 - 0.3, (sz + ez) / 2),
-      new THREE.Vector3(ex, (y0 + floor) / 2, ez),
-      new THREE.Vector3(ex + (r() - 0.5) * 0.3, floor, ez + (r() - 0.5) * 0.3),
-    ], 0.12, 0.06, 14));
+      at(0.7, start),
+      at(reach * 0.75, start + 0.1),
+      at(reach * 0.98, start - 1.1 - r() * 0.8),
+      at(reach * 1.06, floor),
+    ], thick, thick * 0.55, 16));
   }
   shelf.add(new THREE.Mesh(mergeGeometries(roots), rootMat));
+
+  // rễ thở lởm chởm ở nửa ngoài của bãi, chừa chỗ giữa cho cá nằm
+  const spikes = new THREE.InstancedMesh(new THREE.ConeGeometry(0.035, 1, 5).translate(0, 0.5, 0), rootMat, 46);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
+  for (let i = 0; i < 46; i++) {
+    const [px, pz] = edge(0.55 + r() * 0.3, r() * Math.PI * 2);
+    spikes.setMatrixAt(i, m.compose(p.set(px, topY + lift(px) - 0.22, pz), q, s.set(1, 0.18 + r() * 0.32, 1)));
+  }
+  shelf.add(spikes);
   return shelf;
 }
 
@@ -204,16 +234,33 @@ export function createMangrove(scene, { lite = false } = {}) {
     scene.add(mesh);
   });
 
-  const overhead = 46;
-  const crowns = new THREE.InstancedMesh(leafCluster(), leafMat, trees.length * 3 + overhead);
+  const arches = 6, perArch = 5;
+  const crowns = new THREE.InstancedMesh(leafCluster(), leafMat, trees.length * 3 + arches * perArch);
   let n = 0;
-  // vài cành lá vươn qua nóc ống, nhìn lên thấy mình đang đi dưới tán rừng
-  for (let i = 0; i < overhead; i++) {
-    const z = 10 - (i / overhead) * 66 - rand() * 2;
-    const x = axisX(z) + (rand() - 0.5) * 11;
-    q.setFromEuler(e.set((rand() - 0.5) * 0.3, rand() * 6.28, 0));
-    crowns.setMatrixAt(n++, m.compose(p.set(x, axisY(z) + 6.4 + rand() * 2.4, z), q, s.setScalar(0.55 + rand() * 0.6)));
+  // vài cây đước nghiêng vươn cành qua nóc ống: tán trên đầu có cành đỡ, không lơ lửng
+  const limbs = [];
+  for (let i = 0; i < arches; i++) {
+    const z = 4 - i * 11.5 - rand() * 2, side = i % 2 ? 1 : -1;
+    const at = (off, y, dz) => new THREE.Vector3(axisX(z + dz) + side * off, y, z + dz);
+    const foot = seabedY(axisX(z) + side * (R + 3.6), z) - 0.3, y0 = axisY(z);
+    const spine = [at(R + 3.6, foot, 0), at(R + 2.9, y0 + 2.2, -0.2), at(R + 1.2, y0 + 5.8, -0.7), at(1.8, y0 + 7.3, -1.3), at(-1.6, y0 + 7.5, -1.9)];
+    limbs.push(tube(spine, 0.3, 0.05, 40));
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2 + rand(), from = at(R + 3.4, foot + 2.2 + rand() * 1.4, 0);
+      const to = new THREE.Vector3(from.x + Math.cos(a) * (0.9 + rand()), foot, from.z + Math.sin(a) * (0.9 + rand()));
+      limbs.push(tube([from, new THREE.Vector3((from.x + to.x * 2) / 3, from.y - 0.2, (from.z + to.z * 2) / 3), to], 0.11, 0.05, 10));
+    }
+    const curve = new THREE.CatmullRomCurve3(spine);
+    for (let k = 0; k < perArch; k++) {
+      const at_ = curve.getPointAt(0.6 + (k / (perArch - 1)) * 0.4);
+      // cành con nối từ thân ra chùm lá
+      const leaf = at_.clone().add(new THREE.Vector3((rand() - 0.5) * 1.6, 0.35 + rand() * 0.6, (rand() - 0.5) * 1.8));
+      limbs.push(tube([at_, at_.clone().lerp(leaf, 0.5).add(new THREE.Vector3(0, 0.15, 0)), leaf], 0.07, 0.02, 6));
+      q.setFromEuler(e.set((rand() - 0.5) * 0.3, rand() * 6.28, 0));
+      crowns.setMatrixAt(n++, m.compose(leaf, q, s.setScalar(0.6 + rand() * 0.3)));
+    }
   }
+  scene.add(new THREE.Mesh(mergeGeometries(limbs), bark));
   for (const t of trees) {
     const base = seabedY(t.x, t.z) - 0.2;
     for (let i = 0; i < 3; i++) {

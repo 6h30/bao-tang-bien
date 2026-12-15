@@ -10,10 +10,9 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="Đường hầm biển · Bảo tàng Hải dương học">
   <meta property="og:description" content="Đi dưới đường hầm kính, ngắm sinh vật biển bơi quanh mình và dừng lại xem kỹ từng loài.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&family=Mulish:wght@300;400;500;600&display=swap">
+  <link rel="stylesheet" href="vendor/fonts/fonts.css">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="passport.css">
   <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
 </head>
 <body>
@@ -57,6 +56,7 @@
       <h2 id="p-name"></h2>
       <p id="p-other"></p>
       <p id="p-latin"></p>
+      <button id="p-stamp" type="button" hidden></button>
       <p id="p-lead"></p>
       <dl>
         <div><dt data-i18n="size">Kích thước</dt><dd id="p-size"></dd></div>
@@ -83,6 +83,10 @@
         <button type="button" data-view="home" data-i18n="byHome">Theo nơi sống</button>
         <button type="button" data-view="group" data-i18n="byGroup">Theo nhóm sinh vật</button>
         <button type="button" data-view="status" data-i18n="byStatus">Theo mức bảo tồn</button>
+      </div>
+      <div class="tabs">
+        <button id="c-room" type="button" data-i18n="roomName">Phòng sứa</button>
+        <button id="c-passport" type="button" data-i18n="passportName">Hộ chiếu</button>
       </div>
       <button id="c-close" type="button" aria-label="Đóng danh mục" data-i18n-aria="catalogClose">✕</button>
     </div>
@@ -125,6 +129,14 @@
       </div>
       <div id="t-items"></div>
     </div>
+  </div>
+
+  <button id="jelly-turn" type="button" data-i18n="jellyTurn" hidden>✧ Lối rẽ vào Phòng sứa</button>
+  <div id="room-bar" hidden>
+    <h2 data-i18n="roomName">Phòng sứa</h2>
+    <button id="room-passport" type="button" data-i18n="passportName">Hộ chiếu</button>
+    <button id="room-exit" type="button" data-i18n="roomExit">← Về đường hầm</button>
+    <p data-i18n="roomNote">Gian trưng bày theo chủ đề: ngoài biển, chín loài này không sống chung một nơi. Vuốt ngang để xem quanh phòng.</p>
   </div>
 
   <section id="ending">
