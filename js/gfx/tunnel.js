@@ -178,7 +178,8 @@ export function createTunnel(uniforms) {
           float spill = exp(-e * 2.6) * 0.9 + exp(-e * 0.85) * 0.2;
           totalEmissiveRadiance += vec3(1.0, 0.44, 0.15) * spill * (0.13 + diffuseColor.rgb * 3.2);
           vec2 q = sunUV(vW, uCausticTime);
-          totalEmissiveRadiance += vec3(0.35, 0.8, 0.95) * caustic(q * 0.13, uCausticTime * 0.42) * beam(q * 0.55, uCausticTime) * 0.055 * uLight * uLight;
+          float cc = caustic(q * 0.19, uCausticTime * 0.42) * 0.7 + caustic(q * 0.52 + 3.7, uCausticTime * 0.6 + 5.0) * 0.9;
+          totalEmissiveRadiance += vec3(0.55, 0.95, 1.0) * cc * (0.4 + beam(q * 0.55, uCausticTime)) * (0.12 + diffuseColor.rgb * 1.5) * 1.5 * uLight * uLight;
         }`);
   };
   floorMat.customProgramCacheKey = () => 'v13floor';
@@ -193,7 +194,7 @@ export function createTunnel(uniforms) {
   group.add(new THREE.Mesh(floorGeo, floorMat));
 
   // ---------- gờ che đèn, dải đèn, máng chân kính ----------
-  const bronze = solid(new THREE.MeshStandardMaterial({ color: 0x2b2622, metalness: 0.75, roughness: 0.42 }));
+  const bronze = solid(new THREE.MeshStandardMaterial({ color: 0xa97a58, metalness: 0.5, roughness: 0.35, emissive: 0x4a2a16 }));
   const steel = solid(new THREE.MeshStandardMaterial({ color: 0x8b8f93, metalness: 0.85, roughness: 0.3 }));
   const led = solid(new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.48, 0.17).multiplyScalar(1.8), toneMapped: true }));
   for (const side of [-1, 1]) {
@@ -219,7 +220,8 @@ export function createTunnel(uniforms) {
   }
 
   // ---------- khung cổng ở hai đầu đoạn mở rộng ----------
-  for (const z of [Z_NEAR - 0.12, Z_FAR + 0.12]) {
+  const ribs = [Z_NEAR - 0.12, Z_NEAR - 4.5, Z_NEAR - 8.9, Z_NEAR - 13.3, Z_NEAR - 17.7, Z_FAR + 0.12];
+  for (const z of ribs) {
     const pts = [];
     const a0 = floorAngle(z);
     for (let i = 0; i <= 48; i++) {
@@ -228,7 +230,8 @@ export function createTunnel(uniforms) {
       pts.push(new THREE.Vector3(axisX(z) + Math.cos(a) * r, axisY(z) + Math.sin(a) * r, z));
     }
     const curve = new THREE.CatmullRomCurve3(pts);
-    group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 96, 0.11, 10), bronze));
+    group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 96, z === ribs[0] || z === ribs[5] ? 0.08 : 0.05, 10), bronze));
+    if (z !== ribs[0] && z !== ribs[5]) continue;
     const inner = pts.map((v) => new THREE.Vector3(v.x, v.y, v.z + (z > (Z_NEAR + Z_FAR) / 2 ? -0.125 : 0.125)));
     group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(inner), 96, 0.014, 6), led));
   }

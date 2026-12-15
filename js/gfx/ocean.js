@@ -183,35 +183,19 @@ function softGeo(seed, arms) {
   return paint(mergeGeometries(parts), (c, v) => c.setScalar(0.45 + smooth(0.05, 0.55, v.y) * 0.75));
 }
 
-function grassGeo(seed) {
-  // lá cỏ dải: gốc rộng, thon dần về ngọn, cong theo dòng; mỗi lá một độ xanh riêng, gốc sẫm ngọn vàng nhạt
-  const r = rng(seed), parts = [];
-  for (let i = 0; i < 24; i++) {
-    const tall = r() > 0.82;
-    const h = 0.4 + r() * 0.95 + (tall ? 0.55 : 0);
-    const w = 0.06 + r() * 0.04;
-    const g = new THREE.PlaneGeometry(w, h, 1, 7);
-    g.translate(0, h / 2, 0);
-    const p = g.attributes.position, n = new Float32Array(p.count * 3), col = new Float32Array(p.count * 3);
-    const lean = (r() - 0.5) * 1.1, curl = (r() - 0.5) * 0.45;
-    const tone = 0.8 + r() * 0.4, warm = r() * 0.35;
-    for (let k = 0; k < p.count; k++) {
-      const t = p.getY(k) / h;
-      p.setX(k, p.getX(k) * (1 - Math.pow(t, 1.5) * 0.96) + t * t * lean);
-      p.setZ(k, t * t * t * curl);
-      // pháp tuyến hướng lên nhiều để cả đám sáng đều như đón nắng từ mặt nước
-      const nv = new THREE.Vector3(0, 0.75, 0.65).normalize();
-      n[k * 3] = nv.x; n[k * 3 + 1] = nv.y; n[k * 3 + 2] = nv.z;
-      const base = 0.28 + t * 0.9;
-      col[k * 3] = base * tone * (0.85 + warm * t * 0.9);
-      col[k * 3 + 1] = base * tone * 1.12;
-      col[k * 3 + 2] = base * tone * (0.62 + warm * 0.2);
+// cỏ biển: ba tấm chéo nhau, mỗi tấm dán một trong sáu ảnh cỏ (ảnh ghép sẵn trong co-bien.webp)
+const GRASS_CELL = 352, GRASS_PAD = 5, GRASS_W = GRASS_CELL * 6, GRASS_H = 768, GRASS_IN = 341;
+function grassCard(variant) {
+  const h = 1.3, w = h * GRASS_IN / GRASS_H, parts = [];
+  for (let k = 0; k < 3; k++) {
+    const g = new THREE.PlaneGeometry(w, h, 1, 5).translate(0, h / 2, 0).rotateY(k * Math.PI / 3);
+    const uv = g.attributes.uv, n = g.attributes.normal;
+    for (let i = 0; i < uv.count; i++) {
+      uv.setX(i, (variant * GRASS_CELL + GRASS_PAD + uv.getX(i) * GRASS_IN) / GRASS_W);
+      // pháp tuyến hướng lên: cả bụi sáng đều như đón nắng từ mặt nước
+      n.setXYZ(i, n.getX(i) * 0.5, 0.85, n.getZ(i) * 0.5);
     }
-    g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    g.rotateY(r() * 6.28);
-    g.translate((r() - 0.5) * 0.7, 0, (r() - 0.5) * 0.7);
-    parts.push(plain(g));
+    parts.push(g);
   }
   return mergeGeometries(parts);
 }
@@ -254,7 +238,7 @@ function seabed(uniforms) {
   const col = new Float32Array(a.count * 3), mud = new Float32Array(a.count);
   const c = new THREE.Color();
   // sắc độ nhân lên ảnh cát, nên để gần trắng
-  const light = new THREE.Color(0xd8d6cc), deep = new THREE.Color(0x86877c), clay = new THREE.Color(0x6b5138);
+  const light = new THREE.Color(0xf4f6ee), deep = new THREE.Color(0xb8bfb4), clay = new THREE.Color(0x6b5138);
   for (let i = 0; i < a.count; i++) {
     const z = a.getZ(i) + (Z0 + Z1) / 2;
     const x = a.getX(i) + axisX(z);
@@ -269,7 +253,7 @@ function seabed(uniforms) {
   g.setAttribute('aMud', new THREE.BufferAttribute(mud, 1));
   g.computeVertexNormals();
 
-  const mat = underwater(new THREE.MeshStandardMaterial({ ...sandMaps(), vertexColors: true, roughness: 0.96, metalness: 0, side: THREE.DoubleSide, normalScale: new THREE.Vector2(0.9, 0.9) }), uniforms, { caustic: 0.95, key: 'bed' });
+  const mat = underwater(new THREE.MeshStandardMaterial({ ...sandMaps(), vertexColors: true, roughness: 0.96, metalness: 0, side: THREE.DoubleSide, normalScale: new THREE.Vector2(0.9, 0.9) }), uniforms, { caustic: 1.7, key: 'bed' });
   const bun = { value: null }, bunOn = { value: 0 };
   loadImage('bun', (tex) => { bun.value = tex; bunOn.value = 1; });
   const before = mat.onBeforeCompile;
@@ -318,11 +302,18 @@ function reef(uniforms, keep, lite) {
     fanMat.visible = true;
     fanMat.needsUpdate = true;
   });
-  const grass = grassGeo(5);
-  const grassMat = underwater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, side: THREE.DoubleSide, emissive: 0x0a2a10 }), uniforms, { caustic: 0.5, sway: 0.32, key: 'grass' });
+  const grassGeos = [0, 1, 2, 3, 4, 5].map(grassCard);
+  const grassMat = underwater(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, alphaTest: 0.5, alphaToCoverage: true, roughness: 0.7, emissive: 0xa8bc98, color: 0xffffff, visible: false }), uniforms, { caustic: 0.5, sway: 0.3, key: 'grass' });
+  new THREE.TextureLoader().load(new URL('../../anh/v13/co-bien.webp', import.meta.url).href, (tex) => {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    grassMat.map = grassMat.emissiveMap = tex;
+    grassMat.visible = true;
+    grassMat.needsUpdate = true;
+  });
   const shadeMat = new THREE.MeshBasicMaterial({ color: 0x02121a, alphaMap: blobTexture(), transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
   const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  const farMat = underwater(new THREE.MeshLambertMaterial({ color: 0x1d4d66 }), uniforms, { caustic: 0.05, key: 'far' });
+  const farMat = underwater(new THREE.MeshLambertMaterial({ color: 0x2e86a8 }), uniforms, { caustic: 0.05, key: 'far' });
 
   const tint = new THREE.Color();
   const palette = (list) => () => tint.set(list[Math.floor(rand() * list.length)]).offsetHSL((rand() - 0.5) * 0.03, 0, (rand() - 0.5) * 0.08);
@@ -360,6 +351,15 @@ function reef(uniforms, keep, lite) {
           clusters.push({ x, z, r, h: r * (0.55 + rand() * 0.55), side, near: dist < 8 });
         }
       }
+    }
+
+    // vách rạn: một dãy đá cao sát bên trái đường hầm, phủ san hô, như vách đá trong ảnh mẫu
+    for (let i = 0; i < 7; i++) {
+      const z = near - 1 - (i + rand() * 0.6) * ((SPAN - 2) / 7);
+      const r = 1.4 + rand() * 0.8;
+      const x = axisX(z) - (R + 3.0 + r * 0.5 + rand() * 1.0);
+      if (!free(x, z, r * 0.45)) continue;
+      clusters.push({ x, z, r, h: r * (1.5 + rand() * 0.8), side: -1, near: true });
     }
 
     const rocks = [], shadows = [];
@@ -415,18 +415,20 @@ function reef(uniforms, keep, lite) {
     const fans = clusters.filter((c) => !c.near).map((c) => ({ ...onCluster(c, 0.7), sx: 1.6, sy: 1.9, sz: 1.6, tx: 0, tz: 0 }));
     instanced(fanGeo, fanMat, fans, palette([0xffffff, 0xffb8c8, 0xffd98a]));
 
-    // cỏ biển thành từng đám ở chỗ trống
-    const tufts = [];
-    for (let patch = 0; patch < 24; patch++) {
+    // cỏ biển thành từng đám ở chỗ trống, mỗi bụi một trong sáu dáng
+    const tufts = grassGeos.map(() => []);
+    for (let patch = 0; patch < 34; patch++) {
       const z = near - 1 - rand() * (SPAN - 2), side = rand() > 0.5 ? 1 : -1;
-      const x = axisX(z) + side * (R + 1.0 + rand() * 8);
-      for (let i = 0; i < 13; i++) {
-        const gx = x + (rand() - 0.5) * 2.6, gz = z + (rand() - 0.5) * 2.6, k = 0.65 + rand() * 0.8;
+      // một phần đám mọc sát kính để nhìn gần thấy rõ lá
+      const x = axisX(z) + side * (R + (patch < 8 ? 0.9 + rand() * 1.8 : 1.0 + rand() * 8));
+      for (let i = 0; i < 10; i++) {
+        const gx = x + (rand() - 0.5) * 3, gz = z + (rand() - 0.5) * 3, k = 0.85 + rand() * 0.75;
         if (Math.abs(gx - axisX(gz)) < R + 0.8 || !free(gx, gz, 0.2)) continue;
-        tufts.push({ x: gx, z: gz, y: ground(gx, gz) - 0.03, sx: k, sy: k, sz: k, tx: 0, tz: 0 });
+        tufts[Math.floor(rand() * grassGeos.length)].push({ x: gx, z: gz, y: ground(gx, gz) - 0.03, sx: k, sy: k, sz: k, tx: 0, tz: 0 });
       }
     }
-    instanced(grass, grassMat, tufts, palette([0x5fb455, 0x8cc24e, 0x45a070, 0x6dbb5a]));
+    const grassTint = palette([0xffffff, 0xe6ffe0, 0xf4ffd2, 0xd6f2e4]);
+    grassGeos.forEach((geo, i) => instanced(geo, grassMat, tufts[i], grassTint));
 
     // bóng tiếp xúc, nghiêng theo dốc đáy
     const contact = new THREE.InstancedMesh(flat, shadeMat, shadows.length);
@@ -487,7 +489,7 @@ export function createOcean(uniforms, { keep = [], lite = false } = {}) {
   const base = new Float32Array(shaftCount * 4);
   for (let i = 0; i < shaftCount; i++) {
     const side = i % 2 ? 1 : -1;
-    base.set([side * (5.5 + rand() * 13), 0, -(i / shaftCount) * 56 + rand() * 2, 0.7 + rand() * 1.9], i * 4);
+    base.set([side * (3.5 + rand() * 15), 0, -(i / shaftCount) * 56 + rand() * 2, 1.2 + rand() * 2.6], i * 4);
   }
   shaftGeo.setAttribute('aBase', new THREE.InstancedBufferAttribute(base, 4));
   shaftGeo.instanceCount = shaftCount;
@@ -518,9 +520,9 @@ export function createOcean(uniforms, { keep = [], lite = false } = {}) {
         float b = beam(q * 0.55, uCausticTime);
         float streak = 0.55 + 0.45 * sin(q.x * 4.1 + sin(q.y * 2.3 + uCausticTime * 0.6) * 1.4);
         float a = (1.0 - smoothstep(0.1, 0.5, abs(vP.x))) * smoothstep(0.0, 0.22, vP.y) * (1.0 - smoothstep(0.45, 1.0, vP.y));
-        a *= b * b * streak * 0.2 * uKeep * vEnd;
+        a *= (0.3 + b * b) * streak * 0.34 * uKeep * vEnd;
         a *= smoothstep(${(R + 0.6).toFixed(2)}, ${(R + 2.6).toFixed(2)}, radialDist(vW)) * smoothstep(3.0, 9.0, length(vW - cameraPosition));
-        vec3 col = vec3(0.42, 0.78, 0.86);
+        vec3 col = vec3(0.62, 0.92, 0.96);
         gl_FragColor = vec4(mix(col, col * col, uLinear), a);
       }`,
   }));
@@ -540,19 +542,25 @@ export function createOcean(uniforms, { keep = [], lite = false } = {}) {
       ${WAVE_GLSL}
       void main() {
         vec3 V = normalize(vW - cameraPosition);
-        vec2 g = slope(vW.xz, uCausticTime);
+        vec2 g = slope(vW.xz * 1.9, uCausticTime) * 0.8;
         vec3 n = normalize(vec3(-g.x, -1.0, -g.y));
         float c = dot(-V, n);
-        float window_ = smoothstep(0.58, 0.76, c);                 // cửa sổ Snell
-        vec3 deep = vec3(0.010, 0.085, 0.155);
-        vec3 sky = mix(vec3(0.07, 0.34, 0.46), vec3(0.30, 0.66, 0.76), smoothstep(0.7, 1.0, c));
-        vec3 col = mix(deep + vec3(0.0, 0.07, 0.09) * max(g.x + g.y, 0.0) * 2.5, sky, window_);
+        float window_ = smoothstep(0.5, 0.7, c);                   // cửa sổ Snell
+        // sóng nhỏ thì vỡ thành từng mảng sáng, đan thành mạng như mặt nước thật nhìn từ dưới lên
+        float net = caustic(vW.xz * 0.33, uCausticTime * 0.55) + caustic(vW.xz * 0.81 + 2.0, uCausticTime * 0.8 + 3.0) * 0.8;
+        float tilt = clamp(dot(g, vec2(0.7, 0.3)) * 2.4 + 0.5, 0.0, 1.0);
+        vec3 deep = vec3(0.02, 0.17, 0.30) + vec3(0.0, 0.10, 0.12) * tilt;
+        vec3 sky = mix(vec3(0.16, 0.58, 0.72), vec3(0.62, 0.94, 0.98), smoothstep(0.6, 1.0, c));
+        sky += vec3(0.5, 0.85, 0.9) * net * 0.55;
+        vec3 col = mix(deep, sky, window_);
         vec3 bent = normalize(V - n * 0.34);
-        col += vec3(1.0, 0.97, 0.86) * pow(max(dot(bent, SUN_DIR), 0.0), 260.0) * 1.5;
-        float fade = 1.0 - smoothstep(20.0, 72.0, length(vW.xz - cameraPosition.xz));
+        float toSun = max(dot(bent, SUN_DIR), 0.0);
+        // quầng chói rộng quanh mặt trời và điểm lóe gắt trên các mảng sóng
+        col += vec3(1.0, 0.97, 0.86) * (pow(toSun, 9.0) * 0.65 + pow(toSun, 90.0) * 1.6 + pow(toSun, 600.0) * 5.0);
+        float fade = 1.0 - smoothstep(30.0, 90.0, length(vW.xz - cameraPosition.xz));
         // xuống sâu thì mặt nước mất dần
         col *= uLight;
-        gl_FragColor = vec4(mix(pow(col, vec3(1.0 / 2.2)), col, uLinear), fade * 0.95 * smoothstep(0.04, 0.5, uLight));
+        gl_FragColor = vec4(mix(pow(col, vec3(1.0 / 2.2)), col, uLinear), fade * 0.97 * smoothstep(0.04, 0.5, uLight));
       }`,
   }));
   surface.renderOrder = -1;

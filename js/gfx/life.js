@@ -209,14 +209,14 @@ export function createLife(obstacles) {
   const skin = ray.g.children[0].material, base = skin.onBeforeCompile;
   skin.onBeforeCompile = (sh) => {
     base(sh);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * 0.3;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * 0.85 + vec3(0.06, 0.09, 0.1);');
   };
   skin.customProgramCacheKey = () => 'manta-v13';
   const manta = visitor(group, ray.g, {
-    scale: 0.85, loop: 38, start: 27,
+    scale: 1.15, loop: 36, start: 27,
     path: (k, out) => {
       const z = centre.z - 36 + k * 62;
-      return out.set(axisX(z) - 3.6 + Math.sin(k * 8) * 2.4, axisY(z) + 7.9 + Math.sin(k * 11) * 0.8, z);
+      return out.set(axisX(z) - 1.6 + Math.sin(k * 8) * 1.8, axisY(z) + 6.1 + Math.sin(k * 11) * 0.6, z);
     },
     tick: (dt) => { ray.u.uPhase.value += dt * 1.5; },
   });

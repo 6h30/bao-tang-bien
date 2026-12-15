@@ -25,7 +25,7 @@ export const floorAngle = (z) => Math.asin(FLOOR / (R + 0.34 * bay(z)));
 export const floorHalf = (z) => Math.cos(floorAngle(z)) * (R + 0.34 * bay(z));
 
 // một hướng nắng và một dòng chảy cho cả vân nước, tia nắng, cỏ và hạt trôi
-export const SUN = new THREE.Vector3(0.24, 1, -0.16).normalize();
+export const SUN = new THREE.Vector3(-0.46, 1, -0.2).normalize();
 export const CURRENT = new THREE.Vector2(0.22, 0.11);
 
 const num = (v) => v.toFixed(4);
@@ -101,16 +101,17 @@ export function underwater(mat, uniforms, { caustic = 0.9, absorb = true, sway =
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {
           vec2 q = sunUV(vW, uCausticTime);
-          float c = caustic(q * 0.13, uCausticTime * 0.42);
+          // hai lớp vân: một lớp thưa chạy chậm, một lớp mịn chạy nhanh, ra mạng sáng như dưới nắng thật
+          float c = caustic(q * 0.19, uCausticTime * 0.42) * 0.7 + caustic(q * 0.52 + 3.7, uCausticTime * 0.6 + 5.0) * 0.9;
           float shaft = beam(q * 0.55, uCausticTime);
-          totalEmissiveRadiance += (diffuseColor.rgb * 1.5 + 0.06) * vec3(0.55, 0.95, 1.0) * c * (0.35 + shaft) * ${num(caustic)} * uLight * uLight;
+          totalEmissiveRadiance += (diffuseColor.rgb * 1.7 + 0.08) * vec3(0.7, 1.0, 1.0) * c * (0.55 + shaft) * ${num(caustic)} * uLight * uLight;
         }`)
       .replace('#include <fog_fragment>', `
         ${absorb ? `
         {
           // đỏ mất trước, rồi tới lục: càng xa mắt càng ngả lam
           float path = max(length(vW - cameraPosition) - 4.0, 0.0);
-          gl_FragColor.rgb *= exp(-path * vec3(0.044, 0.015, 0.009));
+          gl_FragColor.rgb *= exp(-path * vec3(0.03, 0.011, 0.006));
         }` : ''}
         #include <fog_fragment>`);
   };

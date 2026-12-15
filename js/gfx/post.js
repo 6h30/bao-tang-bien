@@ -60,7 +60,7 @@ export function createPost(renderer) {
       vec3 c = texture2D(uMap, uv).rgb;
       c = max(c, 0.0);
       if (uBloom > 0.5) c += texture2D(uBloomA, vUv).rgb * 0.55 + texture2D(uBloomB, vUv).rgb * 0.7;
-      c = aces(c * 1.58);
+      c = aces(c * 1.8);
       vec2 d = vUv - 0.5;
       c *= 1.0 - dot(d, d) * 0.3;
       gl_FragColor = vec4(c, 1.0);

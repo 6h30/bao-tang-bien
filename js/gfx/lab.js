@@ -168,7 +168,7 @@ export function createLab({ scene, renderer, camera, world, creatures, state, en
     }
   }
 
-  const reefFog = new THREE.Color(0x0a5c86);
+  const reefFog = new THREE.Color(0x1a96b4);
   applyMode();
   if (params.get('at') !== null) setTimeout(() => goTo(Number(params.get('at')) || Z_NEAR + 2), 50);
 
@@ -202,7 +202,7 @@ export function createLab({ scene, renderer, camera, world, creatures, state, en
       if (!k) return;
       scene.background.lerp(reefFog, k);
       scene.fog.color.copy(scene.background);
-      scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, 0.021, k);
+      scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, 0.0145, k);
     },
     afterWorld(dt, t, light) {
       const on = mode === 'new';
