@@ -54,7 +54,7 @@ const weld = (g) => { g.deleteAttribute('normal'); g.deleteAttribute('uv'); retu
 const plain = (g) => { const o = g.index ? g.toNonIndexed() : g; o.deleteAttribute('uv'); return o; };
 
 // ---------------- hình khối ----------------
-function rockGeo(seed, detail = 7) {
+export function rockGeo(seed, detail = 7) {
   const g = weld(new THREE.IcosahedronGeometry(1, detail));
   const p = g.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {

@@ -9,6 +9,7 @@ import { createLife } from './life.js';
 import { createPost } from './post.js';
 import { createUplights } from './uplights.js';
 import { createReflection } from './reflect.js';
+import { createDarkRocks } from './dark-rocks.js';
 
 const LEVELS = ['low', 'medium', 'high'];
 const NAMES = { low: 'Thấp', medium: 'Vừa', high: 'Cao' };
@@ -35,8 +36,9 @@ export function createLab({ scene, renderer, camera, world, creatures, state, en
   const life = createLife(ocean.obstacles);
   life.watch([...creatures.groups.napoleon.items, ...creatures.groups.vich.items.slice(0, 2)]);
   const uplights = createUplights(uniforms);
+  const darkRocks = createDarkRocks(uniforms, { creatures, lite });
   const root = new THREE.Group();
-  root.add(tunnel.group, ocean.group, life.group, uplights.group);
+  root.add(tunnel.group, ocean.group, life.group, uplights.group, darkRocks.group);
   scene.add(root);
   const post = createPost(renderer);
   const P = world.parts;
