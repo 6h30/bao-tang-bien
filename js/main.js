@@ -99,10 +99,10 @@ function skyTarget() {
   }
   return sky.mode === 'fixed' ? sky.day : 1;
 }
-const NIGHT_HEMI = new THREE.Color(0x5f7fd0), DAY_HEMI = new THREE.Color(0xd0f3ff);
-const NIGHT_SUN = new THREE.Color(0x88a6ff), DAY_SUN = new THREE.Color(0xfbfdff);
+const NIGHT_HEMI = new THREE.Color(0x4f7cff), DAY_HEMI = new THREE.Color(0xd0f3ff);
+const NIGHT_SUN = new THREE.Color(0x9bb8ff), DAY_SUN = new THREE.Color(0xfbfdff);
 const DUSK_SUN = new THREE.Color(0xffa866);
-const NIGHT_TINT = new THREE.Color(0.004, 0.012, 0.045), DUSK_TINT = new THREE.Color(0.07, 0.025, 0.0);
+const NIGHT_TINT = new THREE.Color(0.004, 0.03, 0.34), DUSK_TINT = new THREE.Color(0.07, 0.025, 0.0);
 const dim = new THREE.Color();
 // chạy sau khi nước và đồ họa mới đã chọn màu: làm tối, ngả xanh đêm hoặc cam hoàng hôn
 function applyNight(light, dt) {
@@ -111,15 +111,16 @@ function applyNight(light, dt) {
   sky.day += (target - sky.day) * (sky.mode === 'auto' || sky.mode === 'fixed' ? 1 : Math.min(1, dt * 0.9));
   const d = sky.day, n = 1 - d, dusk = 4 * d * n;
   if (n < 0.002 && dusk < 0.002) { setNight(0); lab?.setNight(0); world.setNight(0); return light; }
-  const f = 0.07 + 0.93 * smooth01(d);
-  scene.background.multiplyScalar(THREE.MathUtils.lerp(0.075, 1, d));
-  scene.background.add(dim.copy(NIGHT_TINT).multiplyScalar(n)).add(dim.copy(DUSK_TINT).multiplyScalar(dusk * f));
+  // đêm như bể cá bật đèn chiếu từ trên: nước xanh cobalt đậm, vân sáng gợn vẫn chạy trên cao
+  const f = 0.42 + 0.58 * smooth01(d);
+  scene.background.multiplyScalar(THREE.MathUtils.lerp(0.2, 1, d));
+  scene.background.add(dim.copy(NIGHT_TINT).multiplyScalar(n * (0.3 + 0.7 * light))).add(dim.copy(DUSK_TINT).multiplyScalar(dusk * f));
   scene.fog.color.copy(scene.background);
   scene.fog.density *= 1 - n * 0.32;   // đêm có đèn hắt: nước trong hơn, nhìn xa hơn
   hemi.color.copy(DAY_HEMI).lerp(NIGHT_HEMI, n);
   hemi.intensity = 0.75 * (0.4 + 0.6 * d) + light * f * 1.4;
   sun.color.copy(DAY_SUN).lerp(NIGHT_SUN, n).lerp(DUSK_SUN, dusk * 0.7);
-  sun.intensity = THREE.MathUtils.lerp(0.45, 0.5 + light * 2.1, d);
+  sun.intensity = THREE.MathUtils.lerp(0.5 + light * 1.4, 0.5 + light * 2.1, d);
   setNight(n);
   lab?.setNight(n);
   world.setNight(n);

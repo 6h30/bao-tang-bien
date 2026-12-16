@@ -257,8 +257,8 @@ export function createTunnel(uniforms) {
     group, offsetScene, glassUniforms, floor: floorMesh,
     // ban đêm đèn dọc vòm sáng rực lên, đồng bọc cũng ánh lên màu ấm
     setNight(n) {
-      led.color.copy(ledBase).multiplyScalar(1 + n * 2.4);
-      bronze.emissive.setHex(0x4a2a16).multiplyScalar(1 + n * 1.6);
+      led.color.copy(ledBase).multiplyScalar(1 + n * 0.7);
+      bronze.emissive.setHex(0x4a2a16).multiplyScalar(1 + n * 0.8);
     },
     setFade(keep) {
       glassUniforms.uOpacity.value = keep;

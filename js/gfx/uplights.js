@@ -7,15 +7,16 @@ import { axisX, Z1 } from './common.js';
 
 const GAP = 9;            // khoảng cách giữa hai đèn cùng phía (m)
 const OFF = 7.1;          // cách tim đường hầm (ngoài mép kính)
-const BEAM_H = 7.5;       // chiều cao chùm sáng
+const BEAM_H = 6.5;       // chiều cao chùm sáng
 const START = -80;        // trong rừng ngập mặn nước nông nên không đặt đèn
 
 const BEAM_VERT = /* glsl */`
   uniform float uH;
-  varying vec3 vW; varying vec3 vN; varying float vH; varying float vPh;
+  varying vec3 vW; varying vec3 vN; varying float vH; varying float vPh; varying float vK;
   void main() {
     vec4 wp = instanceMatrix * vec4(position, 1.0);
     vW = (modelMatrix * wp).xyz;
+    vK = length(instanceMatrix[0].xyz);
     vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
     vH = position.y / uH;
     vPh = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
@@ -24,18 +25,19 @@ const BEAM_VERT = /* glsl */`
 
 const BEAM_FRAG = /* glsl */`
   uniform float uGlow, uTime, uLinear;
-  varying vec3 vW; varying vec3 vN; varying float vH; varying float vPh;
+  varying vec3 vW; varying vec3 vN; varying float vH; varying float vPh; varying float vK;
   void main() {
     vec3 V = normalize(cameraPosition - vW);
     float rim = abs(dot(normalize(vN), V));
-    float soft = pow(rim, 2.4);                          // mép chùm sáng tan dần
-    float rise = pow(max(1.0 - vH, 0.0), 1.1) * smoothstep(0.0, 0.07, vH);
+    float soft = pow(rim, 3.0);                          // mép chùm sáng tan dần
+    float rise = pow(max(1.0 - vH, 0.0), 1.7) * smoothstep(0.0, 0.05, vH);
     float shimmer = 0.78 + 0.22 * sin(vH * 11.0 - uTime * 0.9 + vPh * 6.2832) * sin(vH * 4.0 + uTime * 0.37 + vPh * 9.0);
     float d = length(vW - cameraPosition);
-    float far = exp(-d * 0.03) * smoothstep(0.4, 3.5, d);
-    float a = soft * rise * shimmer * far * uGlow;
+    float far = exp(-d * 0.03) * smoothstep(3.0, 10.0, d);
+    float core = 1.0 + (1.0 - vK) * 2.4;            // lõi hẹp sáng hơn, tạo cảm giác đèn rọi
+    float a = soft * rise * shimmer * far * uGlow * core;
     vec3 tint = mix(vec3(0.42, 0.93, 1.0), vec3(0.78, 1.0, 0.96), step(0.5, vPh));
-    vec3 col = tint * a * 0.7;
+    vec3 col = tint * a * 0.45;
     vec3 outc = mix(pow(max(col, 0.0), vec3(1.0 / 2.2)), col, uLinear);
     gl_FragColor = vec4(outc, 1.0);
   }`;
@@ -63,7 +65,7 @@ const POOL_FRAG = /* glsl */`
     float d = length(vW - cameraPosition);
     a *= exp(-d * 0.026);
     vec3 tint = mix(vec3(0.42, 0.93, 1.0), vec3(0.78, 1.0, 0.96), step(0.5, vPh));
-    vec3 col = tint * a * 1.25;
+    vec3 col = tint * a * 1.7;
     vec3 outc = mix(pow(max(col, 0.0), vec3(1.0 / 2.2)), col, uLinear);
     gl_FragColor = vec4(outc, 1.0);
   }`;
@@ -91,13 +93,15 @@ export function createUplights(uniforms) {
   const additive = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor };
 
   // ---- chùm sáng: hình nón hở, xòe dần lên trên ----
-  const coneGeo = new THREE.CylinderGeometry(1.35, 0.2, BEAM_H, 32, 1, true);
+  const coneGeo = new THREE.CylinderGeometry(1.0, 0.16, BEAM_H, 32, 1, true);
   coneGeo.translate(0, BEAM_H / 2, 0);
   const beams = new THREE.InstancedMesh(coneGeo, new THREE.ShaderMaterial({
     ...additive, side: THREE.DoubleSide,
     uniforms: { ...shared, uH: { value: BEAM_H } }, vertexShader: BEAM_VERT, fragmentShader: BEAM_FRAG,
   }), count);
   beams.renderOrder = 4;
+  const cores = new THREE.InstancedMesh(coneGeo, beams.material, count);
+  cores.renderOrder = 4;
 
   // ---- vệt sáng loang trên cát ----
   const poolGeo = new THREE.CircleGeometry(1, 32);
@@ -120,11 +124,12 @@ export function createUplights(uniforms) {
   spots.forEach((sp, i) => {
     q.setFromEuler(lean(sp.side));
     beams.setMatrixAt(i, m.compose(p.set(sp.x, sp.y + 0.12, sp.z), q, s.set(1, 1, 1)));
-    pools.setMatrixAt(i, m.compose(p.set(sp.x, sp.y + 0.14, sp.z), q.identity(), s.set(2.2, 1, 2.2)));
+    cores.setMatrixAt(i, m.compose(p.set(sp.x, sp.y + 0.12, sp.z), q, s.set(0.38, 1, 0.38)));
+    pools.setMatrixAt(i, m.compose(p.set(sp.x, sp.y + 0.14, sp.z), q.identity(), s.set(3.0, 1, 3.0)));
     housing.setMatrixAt(i, m.compose(p.set(sp.x, sp.y + 0.04, sp.z), q.identity(), s.set(1, 1, 1)));
     lens.setMatrixAt(i, m.compose(p.set(sp.x, sp.y + 0.13, sp.z), q.identity(), s.set(1, 1, 1)));
   });
-  for (const o of [beams, pools, housing, lens]) {
+  for (const o of [beams, cores, pools, housing, lens]) {
     o.instanceMatrix.needsUpdate = true;
     o.frustumCulled = false;
     group.add(o);
@@ -156,7 +161,7 @@ export function createUplights(uniforms) {
       // tối hẳn mới sáng hết cỡ; hoàng hôn le lói
       glow = n * n * (3 - 2 * n);
       shared.uGlow.value = glow;
-      beams.visible = pools.visible = glow > 0.004;
+      beams.visible = cores.visible = pools.visible = glow > 0.004;
       lensColor.set(0x20282b).lerp(new THREE.Color(0xd6fbff).multiplyScalar(2.6), Math.min(1, glow * 1.2));
       lens.material.color.copy(lensColor);
     },
