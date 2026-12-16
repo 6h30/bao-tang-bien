@@ -82,7 +82,7 @@ export function createJellyRoom({ renderer, camera: seaCamera, onPick, lite = fa
         card.size = spot.size * scale;
         card.u.value = rand() * 6.28;
         card.mesh.position.copy(at);
-        card.mesh.onBeforeRender = (_r, _s, cam) => faceCamera(card, cam, null, null);
+        card.mesh.onBeforeRender = (_r, _s, cam) => faceCamera(card, cam, null, null, true);
         if (far) card.mat.opacity = 0.75;
         scene.add(card.mesh);
         item.cards.push({ card, at, ph: rand() * 6.28 });

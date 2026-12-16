@@ -177,6 +177,7 @@ export function createLab({ scene, renderer, camera, world, creatures, state, en
     set(m2, q2) { if (m2) mode = m2; if (q2) quality = q2; applyMode(); },
     goTo,
     callBig,
+    setNight(n) { tunnel.setNight(n); },
     // đi có gia tốc và giảm tốc mềm (lò xo tắt dần tới hạn)
     walk(dt) {
       if (tour && state.entered && !state.focus) {

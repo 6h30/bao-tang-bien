@@ -196,7 +196,8 @@ export function createTunnel(uniforms) {
   // ---------- gờ che đèn, dải đèn, máng chân kính ----------
   const bronze = solid(new THREE.MeshStandardMaterial({ color: 0xa97a58, metalness: 0.5, roughness: 0.35, emissive: 0x4a2a16 }));
   const steel = solid(new THREE.MeshStandardMaterial({ color: 0x8b8f93, metalness: 0.85, roughness: 0.3 }));
-  const led = solid(new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.48, 0.17).multiplyScalar(1.8), toneMapped: true }));
+  const ledBase = new THREE.Color(1.0, 0.48, 0.17).multiplyScalar(1.8);
+  const led = solid(new THREE.MeshBasicMaterial({ color: ledBase.clone(), toneMapped: true }));
   for (const side of [-1, 1]) {
     // [cách mép sàn, cao so với sàn]
     const bar = (pts, mat) => group.add(new THREE.Mesh(sweep(pts.length, (z, k, j) => [side * (floorHalf(z) - pts[j][0]), FLOOR + pts[j][1]]), mat));
@@ -240,6 +241,11 @@ export function createTunnel(uniforms) {
 
   return {
     group, offsetScene, glassUniforms,
+    // ban đêm đèn dọc vòm sáng rực lên, đồng bọc cũng ánh lên màu ấm
+    setNight(n) {
+      led.color.copy(ledBase).multiplyScalar(1 + n * 2.4);
+      bronze.emissive.setHex(0x4a2a16).multiplyScalar(1 + n * 1.6);
+    },
     setFade(keep) {
       glassUniforms.uOpacity.value = keep;
       for (const mat of fade) { mat.opacity = keep; mat.depthWrite = keep > 0.9; }

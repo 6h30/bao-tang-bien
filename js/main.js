@@ -8,7 +8,7 @@ import { createMangrove } from './mangrove.js';
 import { createSound } from './sound.js';
 import { createTank } from './ho-nho.js';
 import { tr, onLang } from './i18n.js';
-import { addSprites, placeLabel } from './sprites.js';
+import { addSprites, placeLabel, setNight } from './sprites.js';
 import { createPassport } from './passport.js';
 import { createJellyRoom } from './jelly-room.js';
 import { createLab } from './gfx/lab.js';
@@ -77,6 +77,53 @@ function water({ y, z }) {
   hemi.intensity = 0.75 + light * 1.4;
   sun.intensity = 0.5 + light * 2.1;
   return light;
+}
+
+// ---------------- ngày và đêm ----------------
+// day: 1 là giữa trưa, 0 là nửa đêm. Ba chế độ: ngày, đêm, tự chạy (một vòng khoảng 5 phút).
+const sky = { day: 1, mode: 'day', clock: 0 };
+const CYCLE = 300;
+{
+  const asked = new URLSearchParams(location.search).get('time');
+  if (asked === 'night') { sky.mode = 'night'; sky.day = 0; }
+  else if (asked === 'auto') sky.mode = 'auto';
+  else if (asked && !Number.isNaN(Number(asked))) { sky.mode = 'fixed'; sky.day = clamp(Number(asked), 0, 1); }
+}
+const smooth01 = (x) => x * x * (3 - 2 * x);
+function skyTarget() {
+  if (sky.mode === 'night') return 0;
+  if (sky.mode === 'auto') {
+    // ngày dài, đêm dài, chuyển giao ngắn: 0.5 + 0.5cos rồi nén bằng smoothstep
+    const c = 0.5 + 0.5 * Math.cos((sky.clock / CYCLE) * Math.PI * 2);
+    return smooth01(clamp((c - 0.2) / 0.6, 0, 1));
+  }
+  return sky.mode === 'fixed' ? sky.day : 1;
+}
+const NIGHT_HEMI = new THREE.Color(0x5f7fd0), DAY_HEMI = new THREE.Color(0xd0f3ff);
+const NIGHT_SUN = new THREE.Color(0x88a6ff), DAY_SUN = new THREE.Color(0xfbfdff);
+const DUSK_SUN = new THREE.Color(0xffa866);
+const NIGHT_TINT = new THREE.Color(0.004, 0.012, 0.045), DUSK_TINT = new THREE.Color(0.07, 0.025, 0.0);
+const dim = new THREE.Color();
+// chạy sau khi nước và đồ họa mới đã chọn màu: làm tối, ngả xanh đêm hoặc cam hoàng hôn
+function applyNight(light, dt) {
+  const target = skyTarget();
+  if (sky.mode === 'auto') sky.clock += dt;
+  sky.day += (target - sky.day) * (sky.mode === 'auto' || sky.mode === 'fixed' ? 1 : Math.min(1, dt * 0.9));
+  const d = sky.day, n = 1 - d, dusk = 4 * d * n;
+  if (n < 0.002 && dusk < 0.002) { setNight(0); lab?.setNight(0); world.setNight(0); return light; }
+  const f = 0.07 + 0.93 * smooth01(d);
+  scene.background.multiplyScalar(THREE.MathUtils.lerp(0.075, 1, d));
+  scene.background.add(dim.copy(NIGHT_TINT).multiplyScalar(n)).add(dim.copy(DUSK_TINT).multiplyScalar(dusk * f));
+  scene.fog.color.copy(scene.background);
+  scene.fog.density *= 1 + n * 0.3;
+  hemi.color.copy(DAY_HEMI).lerp(NIGHT_HEMI, n);
+  hemi.intensity = 0.75 * (0.4 + 0.6 * d) + light * f * 1.4;
+  sun.color.copy(DAY_SUN).lerp(NIGHT_SUN, n).lerp(DUSK_SUN, dusk * 0.7);
+  sun.intensity = THREE.MathUtils.lerp(0.45, 0.5 + light * 2.1, d);
+  setNight(n);
+  lab?.setNight(n);
+  world.setNight(n);
+  return light * f;
 }
 
 // ---------------- trạng thái ----------------
@@ -434,6 +481,20 @@ function paintSound() {
     x.setAttribute('aria-pressed', String(soundOn));
   }
 }
+const timeBtn = $('#time-btn');
+const TIME_MODES = ['day', 'night', 'auto'];
+function paintTime() {
+  const mode = sky.mode === 'fixed' ? (sky.day > 0.85 ? 'day' : sky.day < 0.15 ? 'night' : 'dusk') : sky.mode;
+  const [icon, vi, en] = { day: ['☀', 'Ngày', 'Day'], night: ['☾', 'Đêm', 'Night'], auto: ['◐', 'Tự đổi', 'Auto'], dusk: ['◐', 'Hoàng hôn', 'Dusk'] }[mode];
+  timeBtn.innerHTML = `<span aria-hidden="true">${icon}</span><span class="long"> ${tr(vi, en)}</span>`;
+  timeBtn.setAttribute('aria-label', tr(`Ngày đêm: ${vi}`, `Day and night: ${en}`));
+}
+timeBtn.addEventListener('click', () => {
+  const next = TIME_MODES[(TIME_MODES.indexOf(sky.mode) + 1) % TIME_MODES.length];
+  sky.mode = next;
+  if (next === 'auto') sky.clock = 0;
+  paintTime();
+});
 soundButtons.forEach((b) => b.addEventListener('click', () => {
   soundOn = sound.toggle();
   paintSound();
@@ -441,6 +502,7 @@ soundButtons.forEach((b) => b.addEventListener('click', () => {
 
 // mọi chữ do script dựng ra: viết lại mỗi khi đổi ngôn ngữ
 onLang(() => {
+  paintTime();
   for (const sp of SPECIES) {
     chips[sp.id].querySelector('span').textContent = sp.name;
     labels[sp.id].querySelector('b').textContent = sp.name;
@@ -761,10 +823,12 @@ function frame(now) {
   camera.fov = fov;
   camera.setViewOffset(innerWidth, innerHeight, state.offX, state.offY, innerWidth, innerHeight);
 
-  const light = water(camera.position);
-  lamp.position.copy(camera.position);
-  lamp.intensity = state.focusMix * (1 - light) * 9;
+  let light = water(camera.position);
   lab?.beforeWorld(camera.position);
+  light = applyNight(light, dt);
+  lamp.position.copy(camera.position);
+  // đèn của người xem: xem gần ở vùng tối, và luôn le lói khi trời tối để thấy cá bên cạnh
+  lamp.intensity = Math.max(state.focusMix * (1 - light) * 9, (1 - sky.day) * 3.4);
   world.update(dt, t, camera.position, light, state.focusMix);
   lab?.afterWorld(dt, t, light);
   sound.depth(clamp(-state.walkZ / LEN, 0, 1));
@@ -797,4 +861,4 @@ function run(seconds) {
   for (let i = 0; i < seconds * 20; i++) frame((now += 50));
   clock.reset();
 }
-window.__sea = { lab, passport, room, enterRoom, leaveRoom, scene, state, openSpecies, closeSpecies, enter, creatures, camera, renderer, run, tank, openTank };
+window.__sea = { sky, lab, passport, room, enterRoom, leaveRoom, scene, state, openSpecies, closeSpecies, enter, creatures, camera, renderer, run, tank, openTank };

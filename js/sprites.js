@@ -118,8 +118,14 @@ export function createCard(url, wave, { soft = false, solid = null } = {}) {
 }
 
 // quay tấm hình quanh trục đứng về phía máy quay, lật trái phải theo hướng đang bơi
+// ban đêm: tranh phẳng (không ăn ánh sáng) phải tự tối đi, lệch sang xanh
+export const night = { rgb: [1, 1, 1], emissive: 1 };
+export function setNight(n) {
+  night.rgb = [1 - 0.68 * n, 1 - 0.58 * n, 1 - 0.38 * n];
+  night.emissive = 1 - 0.68 * n;
+}
 const right = new THREE.Vector3(), here = new THREE.Vector3();
-export function faceCamera(card, camera, vel, tint) {
+export function faceCamera(card, camera, vel, tint, keepDay = false) {
   const { mesh } = card;
   here.setFromMatrixPosition(mesh.matrixWorld);
   mesh.rotation.set(0, Math.atan2(camera.position.x - here.x, camera.position.z - here.z), card.tilt * card.face);
@@ -130,11 +136,11 @@ export function faceCamera(card, camera, vel, tint) {
     else if (d < -0.25) card.face = -1;
   }
   if (card.w) mesh.scale.x = card.w * (Math.abs(card.turn) < 0.04 ? 0.04 * card.face : card.turn) * card.mirror;
-  if (tint) {
-    // vùng tối thì tranh tối theo, lại gần mới sáng rõ như có đèn rọi
-    const k = THREE.MathUtils.smoothstep(camera.position.distanceTo(here), 3, 14);
-    card.mat.color.setRGB(1 + (tint[0] - 1) * k, 1 + (tint[1] - 1) * k, 1 + (tint[2] - 1) * k);
-  }
+  // vùng tối thì tranh tối theo, lại gần mới sáng rõ như có đèn rọi
+  const k = tint ? THREE.MathUtils.smoothstep(camera.position.distanceTo(here), 3, 14) : 0;
+  const t = tint ?? [1, 1, 1];
+  const nr = keepDay ? [1, 1, 1] : night.rgb;
+  card.mat.color.setRGB((1 + (t[0] - 1) * k) * nr[0], (1 + (t[1] - 1) * k) * nr[1], (1 + (t[2] - 1) * k) * nr[2]);
   mesh.updateMatrixWorld();
 }
 
@@ -154,9 +160,10 @@ function steer(obj, vel, solid, sideways, state, dt) {
 
 // vùng tối thì thân tối theo, lại gần mới sáng rõ (giống cách tranh phẳng đang làm)
 function lightTint(card, camera, at, tint) {
-  if (!tint) return;
-  const k = THREE.MathUtils.smoothstep(camera.position.distanceTo(at), 3, 14);
-  card.mat.color.setRGB(1 + (tint[0] - 1) * k, 1 + (tint[1] - 1) * k, 1 + (tint[2] - 1) * k);
+  const k = tint ? THREE.MathUtils.smoothstep(camera.position.distanceTo(at), 3, 14) : 0;
+  const t = tint ?? [1, 1, 1];
+  card.mat.color.setRGB(1 + (t[0] - 1) * k, 1 + (t[1] - 1) * k, 1 + (t[2] - 1) * k);
+  card.mat.emissiveIntensity = 0.36 * night.emissive;
 }
 
 // đặt nhãn cạnh con vật sao cho chữ không tràn khỏi màn hình: phải, trái, hoặc nằm dưới

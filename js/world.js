@@ -424,7 +424,7 @@ export function createWorld(scene, { lite = false } = {}) {
   surface.rotation.x = Math.PI / 2;
   scene.add(surface);
 
-  const skyUniforms = { uForest: { value: 1 }, uLinear };
+  const skyUniforms = { uForest: { value: 1 }, uNight: { value: 0 }, uLinear };
   const sky = new THREE.Mesh(
     new THREE.PlaneGeometry(340, 340),
     new THREE.ShaderMaterial({
@@ -434,13 +434,20 @@ export function createWorld(scene, { lite = false } = {}) {
         varying vec3 vW;
         void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: /* glsl */`
-        uniform float uForest; uniform float uLinear; varying vec3 vW;
+        uniform float uForest; uniform float uNight; uniform float uLinear; varying vec3 vW;
         void main() {
           float d = length(vW.xz - cameraPosition.xz);
           vec2 q = vW.xz * 0.11;
           float n = sin(q.x + sin(q.y * 0.7) * 1.8) * sin(q.y * 0.8 + sin(q.x * 1.3)) + 0.5 * sin(q.x * 2.3 + q.y * 1.7) * sin(q.y * 2.9 - q.x);
           vec3 col = mix(vec3(0.5, 0.74, 0.9), vec3(0.95, 0.98, 0.97), smoothstep(-0.1, 0.95, n));
           col = mix(col, vec3(0.8, 0.92, 0.86), smoothstep(10.0, 90.0, d));
+          // đêm: trời xanh đen, mây hắt ánh trăng, và sao rải đều
+          vec3 night = mix(vec3(0.008, 0.016, 0.05), vec3(0.06, 0.09, 0.19), smoothstep(-0.1, 0.95, n) * 0.8);
+          vec2 g = vW.xz * 0.5; vec2 id = floor(g);
+          float h = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
+          float star = step(0.975, h) * smoothstep(0.34, 0.0, length(fract(g) - 0.5));
+          night += vec3(0.85, 0.9, 1.0) * star * (1.0 - smoothstep(0.35, 0.75, n)) * 1.4;
+          col = mix(col, night, uNight);
           gl_FragColor = vec4(mix(col, pow(col, vec3(2.2)), uLinear), uForest * (1.0 - smoothstep(80.0, 165.0, d)) * 0.88);
         }`,
     })
@@ -537,6 +544,7 @@ export function createWorld(scene, { lite = false } = {}) {
       ambient: [snow, bubbles],
       surface, sky, rays: updateRays.meshes, uLinear,
     },
+    setNight(n) { skyUniforms.uNight.value = n; },
     update(dt, t, camPos, light, focusMix) {
       uTime.value = t;
       uCaustic.value = light;
