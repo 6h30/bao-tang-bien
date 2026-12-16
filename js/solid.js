@@ -89,13 +89,14 @@ function distance({ gw, gh, mask }) {
     }
     d.set(tmp);
   }
+  // trừ một ô sát mép: dải ngoài cùng dày bằng 0, hai mặt trước sau gặp nhau đúng ở đường viền, không hở
   let max = 0;
-  for (let i = 0; i < d.length; i++) if (d[i] > max) max = d[i];
+  for (let i = 0; i < d.length; i++) { d[i] = Math.max(0, d[i] - 1.1); if (d[i] > max) max = d[i]; }
   return { d, max };
 }
 
 /** Dựng khối từ hình đã tải. Cùng một hình chỉ tính một lần. */
-export function inflate(key, img, { thick = 0.6, pw = 0.75, cells = 84 } = {}) {
+export function inflate(key, img, { thick = 0.6, pw = 0.75, cells = 100 } = {}) {
   if (cache.has(key)) return cache.get(key);
   const m = readMask(img, cells);
   const { gw, gh } = m;
