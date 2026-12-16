@@ -5,8 +5,9 @@ import { axisX, axisY, seabedY, rng } from './shared.js';
 import { SPECIES } from './species.js';
 import { LAYOUT } from './layout-more.js';
 import { drape } from './textures.js';
+import { SOLID, inflate } from './solid.js';
 
-const WAVES = ['still', 'fish', 'fluke', 'pulse', 'bottom', 'ribbon', 'sway', 'arms', 'claw', 'mantle', 'glide'];
+const WAVES = ['still', 'fish', 'fluke', 'pulse', 'bottom', 'ribbon', 'sway', 'arms', 'claw', 'mantle', 'glide', 'flap'];
 const plane = new THREE.PlaneGeometry(1, 1, 18, 18);
 const loader = new THREE.TextureLoader();
 const textures = new Map(); // url -> { tex, users }
@@ -35,11 +36,17 @@ function release(url) {
 }
 
 /** Một tấm tranh biết uốn. soft: viền mờ, không ghi chiều sâu (cho tua sứa). */
-export function createCard(url, wave, { soft = false } = {}) {
+export function createCard(url, wave, { soft = false, solid = null } = {}) {
   const u = { uPhase: { value: 0 }, uWave: { value: WAVES.indexOf(wave) } };
-  const mat = new THREE.MeshBasicMaterial({
-    transparent: true, side: THREE.DoubleSide, depthWrite: !soft, alphaTest: soft ? 0.02 : 0.35,
-  });
+  // loài đã phồng khối thì dùng vật liệu ăn sáng, có bóng đổ trên thân; còn lại vẫn là tấm tranh phẳng
+  const mat = solid
+    ? new THREE.MeshStandardMaterial({
+      side: THREE.DoubleSide, alphaTest: 0.55, alphaToCoverage: true, roughness: 0.62, metalness: 0,
+      emissive: 0xffffff, emissiveIntensity: 0.36,
+    })
+    : new THREE.MeshBasicMaterial({
+      transparent: true, side: THREE.DoubleSide, depthWrite: !soft, alphaTest: soft ? 0.02 : 0.35,
+    });
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u);
     shader.vertexShader = 'uniform float uPhase; uniform int uWave;\n' + shader.vertexShader.replace('#include <begin_vertex>', /* glsl */`
@@ -63,10 +70,12 @@ export function createCard(url, wave, { soft = false } = {}) {
       if (uWave == 8) { transformed.y += max(0.0, sin(uPhase * 0.8)) * 0.09 * smoothstep(0.6, 0.95, q.x); }
       if (uWave == 9) { transformed.y += sin(uPhase * 0.35) * 0.02 * smoothstep(0.55, 0.85, q.y); }
       if (uWave == 10) { transformed.y += sin(uPhase * 0.6 - q.x * 2.5) * 0.07 * abs(q.y - 0.5); }
+      if (uWave == 11) { transformed.z += sin(uPhase * 0.9 - q.x * 2.2) * 0.075 * smoothstep(0.0, 0.5, abs(q.y - 0.5)); }
     `);
   };
-  mat.customProgramCacheKey = () => 'card';
+  mat.customProgramCacheKey = () => (solid ? 'card-solid' : 'card');
   const mesh = new THREE.Mesh(plane, mat);
+  if (solid?.pose === 'top') mesh.rotation.x = -Math.PI / 2;
   mesh.visible = false;
   let loaded = false, wanted = false;
   const card = {
@@ -79,7 +88,7 @@ export function createCard(url, wave, { soft = false } = {}) {
       const k = card.size / Math.max(img.width, img.height);
       card.w = img.width * k;
       card.h = img.height * k;
-      mesh.scale.set(card.w * card.turn, card.h, card.w);
+      mesh.scale.set(card.w * (solid ? card.mirror : card.turn), card.h, card.w);
     },
     load() {
       if (wanted) return;
@@ -88,6 +97,7 @@ export function createCard(url, wave, { soft = false } = {}) {
         if (!wanted) return;
         loaded = true;
         mat.map = tex;
+        if (solid) { mat.emissiveMap = tex; mesh.geometry = inflate(url, tex.image, solid); }
         mat.needsUpdate = true;
         mesh.visible = true;
         card.fit();
@@ -97,6 +107,7 @@ export function createCard(url, wave, { soft = false } = {}) {
       if (!wanted) return;
       wanted = loaded = false;
       mat.map = null;
+      mat.emissiveMap = null;
       mat.needsUpdate = true;
       mesh.visible = false;
       release(url);
@@ -125,6 +136,27 @@ export function faceCamera(card, camera, vel, tint) {
     card.mat.color.setRGB(1 + (tint[0] - 1) * k, 1 + (tint[1] - 1) * k, 1 + (tint[2] - 1) * k);
   }
   mesh.updateMatrixWorld();
+}
+
+// loài phồng khối: đầu luôn hướng về phía đang bơi, quay đầu từ từ chứ không lật tấm hình
+const tmpV = new THREE.Vector3();
+function steer(obj, vel, solid, sideways, state, dt) {
+  const vx = vel.x * sideways, vz = vel.z;
+  const target = vx * vx + vz * vz > 1e-6 ? Math.atan2(-vz, vx) : (state.yaw ?? 0);
+  if (state.yaw === null) state.yaw = target;
+  let d = target - state.yaw;
+  d = ((d + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+  state.yaw += d * Math.min(1, dt * 3.5);
+  const len = vel.length() || 1;
+  const pitch = solid.pose === 'top' ? 0 : THREE.MathUtils.clamp(vel.y / len, -0.4, 0.4) * 0.7;
+  obj.rotation.set(0, state.yaw, pitch, 'YZX');
+}
+
+// vùng tối thì thân tối theo, lại gần mới sáng rõ (giống cách tranh phẳng đang làm)
+function lightTint(card, camera, at, tint) {
+  if (!tint) return;
+  const k = THREE.MathUtils.smoothstep(camera.position.distanceTo(at), 3, 14);
+  card.mat.color.setRGB(1 + (tint[0] - 1) * k, 1 + (tint[1] - 1) * k, 1 + (tint[2] - 1) * k);
 }
 
 // đặt nhãn cạnh con vật sao cho chữ không tràn khỏi màn hình: phải, trái, hoặc nằm dưới
@@ -194,7 +226,8 @@ export function addSprites(scene, groups, { camera, lite = false, calm = false }
     const speed = (at.speed ?? (at.move === 'school' ? 0.22 : 0.13)) * (calm ? 0.6 : 1);
     const cards = [];
     const items = Array.from({ length: count }, (_, i) => {
-      const card = createCard(sp.sprite, at.wave);
+      const solid = SOLID[sp.id] ?? null;
+      const card = createCard(sp.sprite, solid?.wave ?? at.wave, { solid });
       card.mirror = at.flip ? -1 : 1; // hình gốc quay mặt sang trái
       cards.push(card);
       const k = i === 0 ? 1 : 0.72 + rand() * 0.2;
@@ -204,7 +237,9 @@ export function addSprites(scene, groups, { camera, lite = false, calm = false }
       scene.add(obj);
       const item = { obj, pos: new THREE.Vector3(), vel: new THREE.Vector3(1, 0, 0), radius: at.size * k * 0.4, eyes: [], card };
       const tint = TINT[sp.home];
-      card.mesh.onBeforeRender = (_r, _s, cam) => faceCamera(card, cam, at.move === 'stand' ? null : item.vel, tint);
+      if (solid) card.solid = solid;
+      else card.mesh.onBeforeRender = (_r, _s, cam) => faceCamera(card, cam, at.move === 'stand' ? null : item.vel, tint);
+      const turnState = { yaw: null };
       const ph = rand() * 6.28;
       const wag = 1.6 + rand() * 0.8;
       let move;
@@ -242,17 +277,21 @@ export function addSprites(scene, groups, { camera, lite = false, calm = false }
           move(t + 0.15, next);
           item.vel.subVectors(next, item.pos);
           card.tilt = THREE.MathUtils.clamp(item.vel.y / (item.vel.length() || 1), -0.35, 0.35) * 0.6;
+          if (solid) steer(obj, item.vel, solid, at.move === 'hover' ? 0.18 : 1, turnState, dt);
         } else {
           move(t);
           item.vel.set(0, 0, 1);
+          // đứng yên thì quay sườn về phía lòng đường hầm
+          if (solid) steer(obj, tmpV.set(0, 0, at.side), solid, 1, turnState, 1);
         }
         obj.position.copy(item.pos);
-        card.turn += (card.face - card.turn) * Math.min(1, dt * 7);
+        if (solid) lightTint(card, camera, obj.position, tint);
+        else card.turn += (card.face - card.turn) * Math.min(1, dt * 7);
         card.u.value += dt * wag * (calm ? 0.5 : 1) * (at.wave === 'fish' ? 2.4 : 1.2);
       };
       return item;
     });
-    const group = { id: sp.id, dist: at.size * 1.05 + 1.1, elev: 0.04, items, air: false, z: at.z };
+    const group = { id: sp.id, dist: at.size * 1.05 + 1.1, elev: SOLID[sp.id]?.pose === 'top' ? 0.95 : 0.04, items, air: false, z: at.z };
     groups[sp.id] = group;
     mine.push({ z: at.z, cards });
   }
