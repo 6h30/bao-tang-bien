@@ -115,7 +115,7 @@ function applyNight(light, dt) {
   scene.background.multiplyScalar(THREE.MathUtils.lerp(0.075, 1, d));
   scene.background.add(dim.copy(NIGHT_TINT).multiplyScalar(n)).add(dim.copy(DUSK_TINT).multiplyScalar(dusk * f));
   scene.fog.color.copy(scene.background);
-  scene.fog.density *= 1 + n * 0.3;
+  scene.fog.density *= 1 - n * 0.32;   // đêm có đèn hắt: nước trong hơn, nhìn xa hơn
   hemi.color.copy(DAY_HEMI).lerp(NIGHT_HEMI, n);
   hemi.intensity = 0.75 * (0.4 + 0.6 * d) + light * f * 1.4;
   sun.color.copy(DAY_SUN).lerp(NIGHT_SUN, n).lerp(DUSK_SUN, dusk * 0.7);

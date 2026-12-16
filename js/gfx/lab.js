@@ -7,6 +7,7 @@ import { createTunnel } from './tunnel.js';
 import { createOcean } from './ocean.js';
 import { createLife } from './life.js';
 import { createPost } from './post.js';
+import { createUplights } from './uplights.js';
 
 const LEVELS = ['low', 'medium', 'high'];
 const NAMES = { low: 'Thấp', medium: 'Vừa', high: 'Cao' };
@@ -28,8 +29,9 @@ export function createLab({ scene, renderer, camera, world, creatures, state, en
   const ocean = createOcean(uniforms, { keep, lite });
   const life = createLife(ocean.obstacles);
   life.watch([...creatures.groups.napoleon.items, ...creatures.groups.vich.items.slice(0, 2)]);
+  const uplights = createUplights(uniforms);
   const root = new THREE.Group();
-  root.add(tunnel.group, ocean.group, life.group);
+  root.add(tunnel.group, ocean.group, life.group, uplights.group);
   scene.add(root);
   const post = createPost(renderer);
   const P = world.parts;
@@ -177,7 +179,7 @@ export function createLab({ scene, renderer, camera, world, creatures, state, en
     set(m2, q2) { if (m2) mode = m2; if (q2) quality = q2; applyMode(); },
     goTo,
     callBig,
-    setNight(n) { tunnel.setNight(n); },
+    setNight(n) { tunnel.setNight(n); uplights.setNight(n); },
     // đi có gia tốc và giảm tốc mềm (lò xo tắt dần tới hạn)
     walk(dt) {
       if (tour && state.entered && !state.focus) {
@@ -226,6 +228,7 @@ export function createLab({ scene, renderer, camera, world, creatures, state, en
       uniforms.uCausticTime.value = quality === 'low' ? 17 : t;
       uniforms.uPointScale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
       tunnel.setFade(fade);
+      uplights.update(camera, dt);
       ocean.update(camera, fade);
       // đàn cá, cá mập voi, manta, vích ghé ngang: chỉ có ở khu rạn
       life.group.visible = z < REEF_NEAR + 22 && z > REEF_FAR - 8;
