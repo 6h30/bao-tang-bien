@@ -8,6 +8,7 @@ import { createOcean } from './ocean.js';
 import { createLife } from './life.js';
 import { createPost } from './post.js';
 import { createUplights } from './uplights.js';
+import { createReflection } from './reflect.js';
 
 const LEVELS = ['low', 'medium', 'high'];
 const NAMES = { low: 'Thấp', medium: 'Vừa', high: 'Cao' };
@@ -15,7 +16,11 @@ const NAMES = { low: 'Thấp', medium: 'Vừa', high: 'Cao' };
 export function createLab({ scene, renderer, camera, world, creatures, state, enter, scrollForZ, calm, lite }) {
   const params = new URLSearchParams(location.search);
   const panel = params.has('v13');
-  const uniforms = { uTime: world.uTime, uCausticTime: { value: 0 }, uPointScale: { value: 600 }, uLinear: { value: 1 }, uLight: { value: 1 } };
+  const reflection = createReflection(renderer, { scale: lite ? 0.3 : 0.42 });
+  const uniforms = {
+    uTime: world.uTime, uCausticTime: { value: 0 }, uPointScale: { value: 600 }, uLinear: { value: 1 }, uLight: { value: 1 },
+    uReflMap: { value: reflection.texture }, uReflMat: { value: reflection.matrix }, uReflAmt: { value: 0 },
+  };
 
   // chỗ có loài vật đứng ở đáy: đá và san hô mới phải chừa ra
   const keep = [];
@@ -170,6 +175,7 @@ export function createLab({ scene, renderer, camera, world, creatures, state, en
     }
   }
 
+  const reflectOff = params.has('noreflect');
   const reefFog = new THREE.Color(0x1a96b4);
   applyMode();
   if (params.get('at') !== null) setTimeout(() => goTo(Number(params.get('at')) || Z_NEAR + 2), 50);
@@ -239,6 +245,10 @@ export function createLab({ scene, renderer, camera, world, creatures, state, en
     },
     render() {
       const usePost = mode === 'new' && quality !== 'low';
+      // sàn phản chiếu thật: vẽ trước cảnh chính, tắt khi xem gần một loài hoặc ở mức Thấp
+      let mirrored = false;
+      if (usePost && state.focusMix < 0.5 && !reflectOff) mirrored = reflection.render(scene, camera, [tunnel.floor]);
+      uniforms.uReflAmt.value = mirrored ? 1 - state.focusMix * 2 : 0;
       if (usePost) {
         info = post.render(scene, camera, {
           bloom: quality === 'high',

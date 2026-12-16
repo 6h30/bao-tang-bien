@@ -170,6 +170,7 @@ export function createTunnel(uniforms) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying float vEdge; varying vec3 vW; uniform float uTime; uniform float uCausticTime; uniform float uLight;
+        uniform sampler2D uReflMap; uniform mat4 uReflMat; uniform float uReflAmt;
         ${SUN_GLSL}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {
@@ -180,6 +181,18 @@ export function createTunnel(uniforms) {
           vec2 q = sunUV(vW, uCausticTime);
           float cc = caustic(q * 0.19, uCausticTime * 0.42) * 0.7 + caustic(q * 0.52 + 3.7, uCausticTime * 0.6 + 5.0) * 0.9;
           totalEmissiveRadiance += vec3(0.55, 0.95, 1.0) * cc * (0.4 + beam(q * 0.55, uCausticTime)) * (0.12 + diffuseColor.rgb * 1.5) * 1.5 * uLight * uLight;
+          // phản chiếu thật: ảnh vẽ từ máy quay ảo dưới sàn, nhòe dần theo khoảng cách
+          if (uReflAmt > 0.002) {
+            vec4 rc = uReflMat * vec4(vW, 1.0);
+            vec2 ruv = rc.xy / rc.w + (normal - nonPerturbedNormal).xy * 0.05;
+            float dist = length(vW - cameraPosition);
+            float lod = 1.6 + dist * 0.06;
+            vec3 rf = textureLod(uReflMap, ruv, lod).rgb;
+            float cosv = clamp(normalize(cameraPosition - vW).y, 0.0, 1.0);
+            float F = 0.05 + 0.95 * pow(1.0 - cosv, 4.0);
+            float inside = smoothstep(0.0, 0.1, ruv.x) * smoothstep(1.0, 0.9, ruv.x) * smoothstep(0.0, 0.1, ruv.y) * smoothstep(1.0, 0.9, ruv.y);
+            totalEmissiveRadiance += min(rf, vec3(6.0)) * (F * 0.8 + 0.035) * inside * uReflAmt;
+          }
         }`);
   };
   floorMat.customProgramCacheKey = () => 'v13floor';
@@ -191,7 +204,8 @@ export function createTunnel(uniforms) {
     for (let j = 0; j < FN; j++) edge.push(h - Math.abs((j / (FN - 1)) * 2 - 1) * h);
   }
   floorGeo.setAttribute('aEdge', new THREE.Float32BufferAttribute(edge, 1));
-  group.add(new THREE.Mesh(floorGeo, floorMat));
+  const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+  group.add(floorMesh);
 
   // ---------- gờ che đèn, dải đèn, máng chân kính ----------
   const bronze = solid(new THREE.MeshStandardMaterial({ color: 0xa97a58, metalness: 0.5, roughness: 0.35, emissive: 0x4a2a16 }));
@@ -240,7 +254,7 @@ export function createTunnel(uniforms) {
   group.children.forEach((o) => { o.matrixAutoUpdate = false; });
 
   return {
-    group, offsetScene, glassUniforms,
+    group, offsetScene, glassUniforms, floor: floorMesh,
     // ban đêm đèn dọc vòm sáng rực lên, đồng bọc cũng ánh lên màu ấm
     setNight(n) {
       led.color.copy(ledBase).multiplyScalar(1 + n * 2.4);
